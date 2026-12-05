@@ -2446,6 +2446,7 @@
 
   loadApps(function () {
     renderAll();
+    if (window.RobOS) RobOS.ready();   // Rob OS: the boot screen may fade now that the apps are in
     restInDrawer();
     Data.refresh();
   });

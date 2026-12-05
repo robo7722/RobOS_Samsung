@@ -11,7 +11,15 @@
 
   var VERSION = '1.4.6';
   // Weak TVs (Free My TV's lite/flat classes, set from deviceMemory in tv.js): snap the lens, no flowing-in.
-  var weak = /\b(lite|flat)\b/.test(document.documentElement.className || '');
+  function isWeak() {
+    var cls = document.documentElement.className || '';
+    if (/\b(lite|flat|rb-weak)\b/.test(cls)) return true;
+    var dm = navigator.deviceMemory;
+    var isTv = !!window.tizen || !!window.webOS || (window.TV && TV.name && TV.name !== 'browser');
+    // Most Tizen/webOS sets report little or no memory; treat those as weak so the heavy effects stay off.
+    return !!isTv && (typeof dm === 'undefined' || dm <= 2);
+  }
+  var weak = false;
   var GLIDE = 300, LIFT = 8, SCALE = 0.05;
 
   // MARK: - Rob OS's own settings, kept on the TV (localStorage)
@@ -126,15 +134,9 @@
     var from = !fresh && shown && (lens.className.indexOf(' on') >= 0 || now() < fadeUntil) ? shown : null;
     lens.className = 'rb-focus on';
     caf(anim);
-    if (!from || reduced || weak || (from.x === to.x && from.y === to.y && from.w === to.w)) { shown = to; draw(to); return; }
-    var t0 = now();
-    var step = function (t) {
-      var p = Math.min(((t || now()) - t0) / GLIDE, 1);
-      shown = p < 1 ? liquid(from, to, p) : to;
-      draw(shown);
-      if (p < 1) anim = raf(step);
-    };
-    anim = raf(step);
+    // Static selection point: the lens jumps to the focused card (no liquid glide). Lighter and smoother on the TV.
+    shown = to;
+    draw(to);
   }
 
   /** Lit glass edges on the glass surfaces Free My TV draws (they come and go as the drawer is drawn again). */
@@ -315,12 +317,14 @@
 
   var booting = false, bootSoundDue = 0;
 
+  var bootBox = null, bootMinAt = 0, ready = false, bootDone = false;
+
   function boot() {
     var stage = $('stage'), body = document.body;
-    // index.html already shows a black #rb-boot from the first frame, so nothing of the page flashes before it.
     var b = $('rb-boot') || document.createElement('div');
     if (reduced) { if (b.parentNode) b.parentNode.removeChild(b); body.className = body.className.replace(' rb-pre', ''); applyWall(); return; }
     booting = true;
+    bootBox = b;
     if (body.className.indexOf('rb-pre') < 0) body.className += ' rb-pre';
     b.id = 'rb-boot';
     b.innerHTML = '<div class="glow"></div><div class="logo"><img src="robos/mark.svg" alt=""><span>Rob<b>OS</b></span></div>';
@@ -330,13 +334,23 @@
       if (buffers['robos-boot'] || !audio) play('robos-boot'); else bootSoundDue = now();
     }, 40);
     applyWall();
-    setTimeout(function () { b.className = 'go out'; }, 1220);
+    bootMinAt = now() + 1500;             // the logo shows at least this long
+    setTimeout(function () { finishBoot(true); }, 5000);   // safety: never hang on the boot screen
+  }
+
+  /** Fade the boot screen out, once the home is ready and the logo has shown long enough (force ignores both). */
+  function finishBoot(force) {
+    if (bootDone || !bootBox) return;
+    if (!force && (!ready || now() < bootMinAt)) { setTimeout(finishBoot, 120); return; }
+    bootDone = true;
+    var b = bootBox, body = document.body;
+    b.className = 'go out';
     setTimeout(function () {
       if (b.parentNode) b.parentNode.removeChild(b);
       booting = false;
       body.className = body.className.replace(' rb-pre', '') + ' rb-in';
       setTimeout(function () { body.className = body.className.replace(' rb-in', ''); }, 1000);
-    }, 1600);
+    }, 400);
   }
 
   // MARK: - Weather at the left (Rob OS's home): the city, the symbol, the temperature and the condition
@@ -727,6 +741,8 @@
       wall.id = 'rb-wall';
       sky.insertBefore(wall, sky.querySelector('canvas'));
     }
+    weak = isWeak();
+    if (weak && document.documentElement.className.indexOf('rb-weak') < 0) document.documentElement.className += ' rb-weak';
     edges();
     evening();
     motionClass();
@@ -750,6 +766,7 @@
     },
     play: play,
     menu: openMenu,
+    ready: function () { ready = true; if (booting) finishBoot(); },
     rows: rows,
     sortApps: sortApps,
     customOrder: customOrder,

@@ -13,6 +13,8 @@
   opacity: 0; -webkit-transition: opacity 1.2s; transition: opacity 1.2s;
 }
 #rb-wall.on { opacity: 1; }
+/* The sky's own base is light grey; under the dark theme make it dark so nothing flashes white before the wallpaper paints. */
+.night #sky { background: #0B0B0D; }
 .night #sky .veil {
   background: -webkit-linear-gradient(top, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.26) 45%, rgba(0, 0, 0, 0.66));
   background: linear-gradient(rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.26) 45%, rgba(0, 0, 0, 0.66));
@@ -294,12 +296,14 @@
 #title, #tabs, #cards { display: none !important; }
 
 /* Weak TVs (lite/flat): drop the heavy shadows and the lens so the whole system stays smooth */
+.rb-weak .tile,
 .lite .tile, .flat .tile, .lite .cell .face, .flat .cell .face, .lite .key, .flat .key,
 .lite #buttons .round, .flat #buttons .round, .lite #platter, .flat #platter, .lite .rb-page .pic .face, .flat .rb-page .pic .face { box-shadow: none !important; }
+.rb-weak .tile.focus,
 .lite .tile.focus, .flat .tile.focus, .lite .cell.focus .face, .flat .cell.focus .face, .lite .key.focus, .flat .key.focus,
 .lite #buttons .round.focus, .flat #buttons .round.focus { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5) !important; }
-.lite .rb-lens, .flat .rb-lens { box-shadow: none !important; background: rgba(150, 150, 160, 0.22) !important; }
-.lite .rb-ring, .flat .rb-ring { box-shadow: none !important; }
-.lite .rb-focus, .flat .rb-focus { -webkit-transition: none !important; transition: none !important; }
-.lite #rb-wall, .flat #rb-wall { -webkit-transition: none !important; transition: none !important; }
-.lite .rb-flow, .flat .rb-flow { -webkit-animation: none !important; animation: none !important; }
+.rb-weak .rb-lens, .lite .rb-lens, .flat .rb-lens { box-shadow: none !important; background: rgba(150, 150, 160, 0.22) !important; }
+.rb-weak .rb-ring, .lite .rb-ring, .flat .rb-ring { box-shadow: none !important; }
+.rb-weak .rb-focus, .lite .rb-focus, .flat .rb-focus { -webkit-transition: none !important; transition: none !important; }
+.rb-weak #rb-wall, .lite #rb-wall, .flat #rb-wall { -webkit-transition: none !important; transition: none !important; }
+.rb-weak .rb-flow, .lite .rb-flow, .flat .rb-flow { -webkit-animation: none !important; animation: none !important; }
