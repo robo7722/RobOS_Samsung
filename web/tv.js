@@ -534,15 +534,20 @@ var TV = (function () {
 
   /** Puts the TV on a source ("source:HDMI:2"), then brings the TV's viewer up to show it. */
   function samsungSource(spec, done) {
-    var parts = spec.split(':'), type = parts[1], number = +parts[2];
+    var parts = spec.split(':'), type = parts[1], number = +parts[2], tv = type === 'TV';
     function show(ok) {
       if (!ok) { if (done) done(false); return; }
-      samsungLaunch(SAMSUNG_VIEWER, function (shown) {
-        if (!shown) {
-          try { window.tizen.application.getCurrentApplication().hide(); } catch (e) {}
-        }
+      if (tv) {
+        // The antenna / Live TV: Samsung's viewer shows the broadcast.
+        samsungLaunch(SAMSUNG_VIEWER, function (shown) {
+          if (!shown) { try { window.tizen.application.getCurrentApplication().hide(); } catch (e) {} }
+          if (done) done(true);
+        });
+      } else {
+        // An HDMI input: setSource already switched the TV's video plane to it, so Rob OS only steps aside.
+        try { window.tizen.application.getCurrentApplication().hide(); } catch (e) {}
         if (done) done(true);
-      });
+      }
     }
     samsungSources(function (sources) {
       var source = null;
@@ -550,7 +555,6 @@ var TV = (function () {
         if (sources[i].type === type && sources[i].number === number) source = sources[i];
       }
       // The antenna: its channel tuned first, or the viewer goes back to whatever it played last (Samsung TV Plus too).
-      var tv = type === 'TV';
       if (!source) { if (tv) tuneAntenna(function () { show(true); }); else show(false); return; }
       try {
         window.tizen.tvwindow.setSource(source, function () { if (tv) tuneAntenna(function () { show(true); }); else show(true); },
