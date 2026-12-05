@@ -176,7 +176,7 @@
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
 }
 .box .title .sym { width: 26px; height: 26px; vertical-align: -5px; margin-right: 14px; color: #1D1D1F; }
-.box .list, .box .hint, .box > div:not(.title):not(.list) { margin-left: 480px; }
+.box .list, .box .hint, .box > div:not(.title):not(.list):not(.cats) { margin-left: 480px; }
 .box .row {
   height: 70px; margin-bottom: 8px; border-radius: 35px; padding: 0 26px;
   font-size: 25px; font-weight: 500; line-height: 70px; color: #F5F5F7;
@@ -192,3 +192,20 @@
 .box .row.dim { color: rgba(245, 245, 247, 0.4); }
 .box .row.focus.dim { color: rgba(29, 29, 31, 0.45); }
 .box .hint { padding: 14px 26px 0; font-size: 21px; }
+
+/* Settings' sections at the left, as Rob OS's: glass pills, the focused one bright, the open one lighter */
+#settings .title { display: none; }
+#settings .cats { position: absolute; left: 0; top: 0; width: 402px; }
+#settings .cat {
+  position: relative; height: 72px; margin-bottom: 12px; padding: 0 24px; border-radius: 36px;
+  font-size: 25px; font-weight: 500; line-height: 72px; color: rgba(245, 245, 247, 0.92); white-space: nowrap;
+  background: -webkit-linear-gradient(top, rgba(70, 76, 88, 0.5), rgba(44, 48, 58, 0.5));
+  background: linear-gradient(rgba(70, 76, 88, 0.5), rgba(44, 48, 58, 0.5));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  -webkit-transition: -webkit-transform 0.3s cubic-bezier(0.34, 1.32, 0.64, 1), background-color 0.15s, color 0.15s;
+  transition: transform 0.3s cubic-bezier(0.34, 1.32, 0.64, 1), background-color 0.15s, color 0.15s;
+}
+#settings .cat .chev { position: absolute; right: 24px; top: 0; opacity: 0; color: rgba(29, 29, 31, 0.55); }
+#settings .cat.on { background: rgba(120, 128, 144, 0.55); color: #FFF; }
+#settings .cat.focus { background: rgba(232, 236, 244, 0.94); color: #1D1D1F; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28); -webkit-transform: scale(1.03); transform: scale(1.03); }
+#settings .cat.focus .chev { opacity: 1; }

@@ -426,7 +426,7 @@
   // MARK: - Focus
 
   var Z = {TOP: 'top', CARDS: 'cards', SHELF: 'shelf', DRAWER: 'drawer', APPS: 'apps', SETTINGS: 'settings', EDIT: 'edit', LANG: 'lang', CITY: 'city', KEY: 'key', ABOUT: 'about'};
-  var st = {zone: Z.SHELF, top: 0, tab: 0, card: 0, shelf: 0, drawer: 0, grid: 0, row: 0, edit: 0, lang: 0, city: 0, key: 0};
+  var st = {zone: Z.SHELF, top: 0, tab: 0, card: 0, shelf: 0, drawer: 0, grid: 0, row: 0, edit: 0, lang: 0, city: 0, key: 0, cat: 0, side: 'cats'};
   var cards = [];
 
   function sheetOpen() { return st.zone === Z.APPS || st.zone === Z.SETTINGS || st.zone === Z.EDIT || st.zone === Z.LANG || st.zone === Z.CITY || st.zone === Z.KEY || st.zone === Z.ABOUT; }
@@ -458,7 +458,12 @@
     var page = st.zone === Z.APPS ? 'translateY(' + (-678 - first * GRID_STEP) + 'px)' : '';
     $('home').style.webkitTransform = $('home').style.transform = page;
     setClass(body, 'apps-open', st.zone === Z.APPS);
-    focusRows($('settings'), st.row, st.zone === Z.SETTINGS);
+    focusRows($('settings'), st.row, st.zone === Z.SETTINGS && st.side === 'rows');
+    var catNodes = document.querySelectorAll('#settings .cat');
+    for (i = 0; i < catNodes.length; i++) {
+      setClass(catNodes[i], 'focus', st.zone === Z.SETTINGS && st.side === 'cats' && st.cat === i);
+      setClass(catNodes[i], 'on', st.cat === i);
+    }
     focusRows($('shelfedit'), st.edit, st.zone === Z.EDIT);
     focusRows($('langpick'), st.lang, st.zone === Z.LANG);
     if (langHint) langHint.textContent = I18N.digits((st.lang + 1) + ' / ' + languageChoices().length) + '  ·  ' + tr('OK picks, Back cancels.');
@@ -1119,14 +1124,50 @@
     Trakt.signOut();
   }
 
+  // MARK: - Rob OS: Settings in sections (General, Apps, Background, Widgets, System), as on Rob OS
+
+  var CATS = [['General', 'Allgemein'], ['Apps', 'Apps'], ['Background', 'Hintergrund'], ['Widgets', 'Widgets'], ['System', 'System']];
+  // Which section a row starts; the rows after it without one of their own (a coin, a service, Trakt's) stay in it.
+  var CAT_OF = {
+    'Language': 0, 'Temperature': 0, 'Theme': 0, 'Dark from': 0, 'Dark until': 0, 'Clock': 0, 'Small clock': 0, 'Dim': 0,
+    'Picks per tab': 1, 'Cartoons and anime': 1, 'TMDB key': 1, 'Picks without a key': 1, 'Watchmode key': 1,
+    'Posters with ratings': 1, 'RPDB key': 1, 'Picks from': 1, 'Open picks in': 1, 'Live TV button': 1, 'Inputs': 1,
+    'Home button': 1, 'Shelf': 1,
+    'Background blur': 2, 'Screensaver': 2, 'Watch from the screensaver': 2,
+    'Weather widget': 3, 'City': 3, 'Forecast': 3, 'Quotes widget': 3,
+    'About this TV': 4, 'TV Settings': 4
+  };
+
+  function catName(i) { return /^de/.test(I18N.lang) ? CATS[i][1] : CATS[i][0]; }
+
+  /** The rows of the section st.cat shows. */
+  function catRows() {
+    var all = settingRows(), out = [], cat = 1, byLabel = {};
+    for (var k in CAT_OF) if (CAT_OF.hasOwnProperty(k)) byLabel[tr(k)] = CAT_OF[k];
+    for (var i = 0; i < all.length; i++) {
+      if (byLabel.hasOwnProperty(all[i].label)) cat = byLabel[all[i].label];
+      if (cat === st.cat) out.push(all[i]);
+    }
+    return out;
+  }
+
+  /** A row whose ← → don't change a value: ← goes back to the sections. */
+  function noArrows(r) { return !r || r.toggle !== undefined || r.opens || r.okOnly || r.value === '›'; }
+
   function renderSettings() {
     var box = $('settings').firstChild;
     box.innerHTML = '';
     var title = el('div', 'title', box);
     sym('settings', title);
     title.appendChild(document.createTextNode(tr('Home Settings')));
+    var cats = el('div', 'cats', box);
+    for (var c = 0; c < CATS.length; c++) {
+      var pill = el('div', 'cat', cats, catName(c));
+      el('span', 'chev', pill, '›');
+      catHover(pill, c);
+    }
     var list = el('div', 'list', box), holder = el('div', 'rows', list);
-    rowsNow = settingRows();
+    rowsNow = catRows();
     list.style.height = Math.min(rowsNow.length, 7) * 78 + 'px';
     for (var i = 0; i < rowsNow.length; i++) {
       var r = rowsNow[i], row = el('div', 'row' + (r.dim ? ' dim' : ''), holder, I18N.name(r.label));
@@ -1144,9 +1185,18 @@
     updateFocus();
   }
 
+  function catHover(node, i) {
+    node.onmouseover = function () {
+      if (st.zone !== Z.SETTINGS || (st.side === 'cats' && st.cat === i)) return;
+      st.side = 'cats';
+      if (st.cat !== i) { st.cat = i; st.row = 0; renderSettings(); } else updateFocus();
+    };
+    node.onclick = function () { node.onmouseover(); activate(); };
+  }
+
   function syncSettingsRows() {
     var focusLabel = rowsNow[st.row] && rowsNow[st.row].label;
-    if (settingRows().length === rowsNow.length) return;
+    if (catRows().length === rowsNow.length) return;
     renderSettings();
     if (focusLabel) {
       for (var i = 0; i < rowsNow.length; i++) if (rowsNow[i].label === focusLabel) { st.row = i; break; }
@@ -1156,6 +1206,10 @@
   }
 
   function openSettings() {
+    // Back from a page a row opened (Language, City, a key, About, Shelf, Inputs): the same section, on its rows.
+    var returning = st.zone === Z.LANG || st.zone === Z.CITY || st.zone === Z.KEY || st.zone === Z.ABOUT || st.zone === Z.EDIT;
+    if (!returning) st.cat = 0;
+    st.side = returning ? 'rows' : 'cats';
     st.zone = Z.SETTINGS;
     st.row = 0;
     renderSettings();
@@ -1789,6 +1843,7 @@
         if (others[st.grid]) launcher(others[st.grid].id, others[st.grid].title)();
         return;
       case Z.SETTINGS:
+        if (st.side === 'cats') { if (rowsNow.length) { st.side = 'rows'; st.row = 0; updateFocus(); } return; }
         if (rowsNow[st.row]) { rowsNow[st.row].step(1); if (st.zone === Z.SETTINGS) renderSettings(); }
         return;
       case Z.EDIT:
@@ -1862,7 +1917,13 @@
         if (g >= 0 && g < others.length && (dx === 0 || Math.floor(g / GRID_COLS) === Math.floor(st.grid / GRID_COLS))) st.grid = g;
         break;
       case Z.SETTINGS:
+        if (st.side === 'cats') {
+          if (dy) { var nc = Math.max(0, Math.min(CATS.length - 1, st.cat + dy)); if (nc !== st.cat) { st.cat = nc; st.row = 0; renderSettings(); return; } }
+          else if ((rtl ? -dx : dx) > 0 && rowsNow.length) { st.side = 'rows'; st.row = 0; }
+          break;
+        }
         if (dy) { st.row = Math.max(0, Math.min(rowsNow.length - 1, st.row + dy)); traktStays(); }   // off the row: no sign-out pending
+        else if ((rtl ? -dx : dx) < 0 && noArrows(rowsNow[st.row])) { st.side = 'cats'; traktStays(); }   // Rob OS: ← back to the sections
         else if (dx && rowsNow[st.row]) {
           var r = rowsNow[st.row];
           // A row that opens a list opens toward its chevron, which points left when mirrored.
@@ -1900,6 +1961,7 @@
     if (st.zone === Z.CITY) { closeCities(false); return; }
     if (st.zone === Z.KEY) { if (keyAsking) askRemoveKey(false); else closeKey(); return; }
     if (st.zone === Z.ABOUT) { closeAbout(); return; }
+    if (st.zone === Z.SETTINGS && st.side === 'rows') { st.side = 'cats'; traktStays(); updateFocus(); return; }   // Rob OS: back to the sections first
     if (sheetOpen()) { closeSheets(); return; }
     if (st.zone === Z.DRAWER) { closeDrawer(); return; }
     if (st.zone !== Z.SHELF && shelf.length) { st.zone = Z.SHELF; updateFocus(); return; }
@@ -1920,7 +1982,7 @@
       else if (zone === Z.SHELF) st.shelf = index;
       else if (zone === Z.DRAWER) st.drawer = index;
       else if (zone === Z.APPS) st.grid = index;
-      else if (zone === Z.SETTINGS) { if (st.row !== index) { st.row = index; traktStays(); } }
+      else if (zone === Z.SETTINGS) { st.side = 'rows'; if (st.row !== index) { st.row = index; traktStays(); } }
       else if (zone === Z.EDIT) st.edit = index;
       else if (zone === Z.LANG) st.lang = index;
       else if (zone === Z.CITY) st.city = index;
