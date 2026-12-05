@@ -304,6 +304,6 @@
 .lite #buttons .round.focus, .flat #buttons .round.focus { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5) !important; }
 .rb-weak .rb-lens, .lite .rb-lens, .flat .rb-lens { box-shadow: none !important; background: rgba(150, 150, 160, 0.22) !important; }
 .rb-weak .rb-ring, .lite .rb-ring, .flat .rb-ring { box-shadow: none !important; }
-.rb-weak .rb-focus, .lite .rb-focus, .flat .rb-focus { -webkit-transition: none !important; transition: none !important; }
+.rb-weak .rb-focus, .lite .rb-focus, .flat .rb-focus { display: none !important; }
 .rb-weak #rb-wall, .lite #rb-wall, .flat #rb-wall { -webkit-transition: none !important; transition: none !important; }
 .rb-weak .rb-flow, .lite .rb-flow, .flat .rb-flow { -webkit-animation: none !important; animation: none !important; }

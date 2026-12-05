@@ -243,6 +243,8 @@
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 
+  var wallReady = false;
+
   function showWall(url) {
     var wall = $('rb-wall');
     if (!wall) return;
@@ -250,6 +252,8 @@
     img.onload = function () {
       wall.style.backgroundImage = 'url("' + url + '")';
       wall.className = 'on';
+      wallReady = true;
+      if (booting) finishBoot();
     };
     img.onerror = function () { if (url.indexOf('robos/') !== 0) showWall('robos/wall/summit.jpg'); };
     img.src = url;
@@ -334,14 +338,14 @@
       if (buffers['robos-boot'] || !audio) play('robos-boot'); else bootSoundDue = now();
     }, 40);
     applyWall();
-    bootMinAt = now() + 1500;             // the logo shows at least this long
+    bootMinAt = now() + 1700;             // the logo shows at least this long
     setTimeout(function () { finishBoot(true); }, 5000);   // safety: never hang on the boot screen
   }
 
   /** Fade the boot screen out, once the home is ready and the logo has shown long enough (force ignores both). */
   function finishBoot(force) {
     if (bootDone || !bootBox) return;
-    if (!force && (!ready || now() < bootMinAt)) { setTimeout(finishBoot, 120); return; }
+    if (!force && (!ready || !wallReady || now() < bootMinAt)) { setTimeout(finishBoot, 120); return; }
     bootDone = true;
     var b = bootBox, body = document.body;
     b.className = 'go out';
