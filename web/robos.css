@@ -295,15 +295,15 @@
 /* Rob OS has no picks: Free My TV's title, tabs and pick cards never show */
 #title, #tabs, #cards { display: none !important; }
 
-/* Weak TVs (lite/flat): drop the heavy shadows and the lens so the whole system stays smooth */
-.rb-weak .tile,
-.lite .tile, .flat .tile, .lite .cell .face, .flat .cell .face, .lite .key, .flat .key,
-.lite #buttons .round, .flat #buttons .round, .lite #platter, .flat #platter, .lite .rb-page .pic .face, .flat .rb-page .pic .face { box-shadow: none !important; }
-.rb-weak .tile.focus,
-.lite .tile.focus, .flat .tile.focus, .lite .cell.focus .face, .flat .cell.focus .face, .lite .key.focus, .flat .key.focus,
-.lite #buttons .round.focus, .flat #buttons .round.focus { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5) !important; }
+/* Weak TVs: drop the heavy drop-shadows (a repaint cost), but keep the glass lens as the selection
+   and keep the menu animations. The focused card shows no white outline (that drew white corners on
+   the TV's WebKit) — the lens marks the selection instead. */
+.rb-weak .tile, .lite .tile, .flat .tile, .rb-weak .cell .face, .lite .cell .face, .flat .cell .face,
+.rb-weak .key, .lite .key, .flat .key, .rb-weak #buttons .round, .lite #buttons .round, .flat #buttons .round,
+.rb-weak #platter, .lite #platter, .flat #platter, .rb-weak .rb-page .pic .face, .lite .rb-page .pic .face, .flat .rb-page .pic .face { box-shadow: none !important; }
+.rb-weak .tile.focus, .lite .tile.focus, .flat .tile.focus, .rb-weak .cell.focus .face, .lite .cell.focus .face, .flat .cell.focus .face,
+.rb-weak .key.focus, .lite .key.focus, .flat .key.focus { box-shadow: none !important; }
 .rb-weak .rb-lens, .lite .rb-lens, .flat .rb-lens { box-shadow: none !important; background: rgba(150, 150, 160, 0.22) !important; }
 .rb-weak .rb-ring, .lite .rb-ring, .flat .rb-ring { box-shadow: none !important; }
-.rb-weak .rb-focus, .lite .rb-focus, .flat .rb-focus { display: none !important; }
 .rb-weak #rb-wall, .lite #rb-wall, .flat #rb-wall { -webkit-transition: none !important; transition: none !important; }
-.rb-weak .rb-flow, .lite .rb-flow, .flat .rb-flow { -webkit-animation: none !important; animation: none !important; }
+.lite .rb-flow { -webkit-animation: none !important; animation: none !important; }
