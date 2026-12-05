@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.4.0';
+  var VERSION = '1.4.2';
   var GLIDE = 300, LIFT = 8, SCALE = 0.05;
 
   // MARK: - Rob OS's own settings, kept on the TV (localStorage)
@@ -146,7 +146,10 @@
 
   // MARK: - Sounds (Rob OS: assets/sounds, at half volume)
 
-  var audio = null, buffers = {}, plain = {};
+  var audio = null, buffers = {}, plain = {}, voices = [];
+
+  /** Rob OS's mix (audio.rs, Cue::gain): every cue at a quarter of the clip's level, the glide far below, the boot sting a bit above. */
+  function gainOf(name) { return 0.25 * (name === 'glide' ? 0.3 : name === 'robos-boot' ? 1.4 : 1); }
 
   function loadSound(name) {
     var path = 'robos/' + name + '.wav';
@@ -167,7 +170,7 @@
         return;
       } catch (e) {}
     }
-    try { plain[name] = new Audio(path); plain[name].volume = 0.5; } catch (e) {}
+    try { plain[name] = new Audio(path); plain[name].volume = gainOf(name); } catch (e) {}
   }
 
   function play(name) {
@@ -176,12 +179,17 @@
       if (audio && buffers[name]) {
         if (audio.state === 'suspended' && audio.resume) audio.resume();
         var s = audio.createBufferSource(), g = audio.createGain();
-        g.gain.value = 0.5;
+        g.gain.value = gainOf(name);
         s.buffer = buffers[name];
         s.connect(g);
         g.connect(audio.destination);
+        // At most six voices, as Rob OS: scrolling fast drops the oldest instead of piling them up.
+        voices.push(s);
+        if (voices.length > 6) { try { voices.shift().stop(0); } catch (e) {} }
+        s.onended = function () { var i = voices.indexOf(s); if (i >= 0) voices.splice(i, 1); };
         s.start(0);
       } else if (plain[name]) {
+        plain[name].volume = gainOf(name);
         plain[name].currentTime = 0;
         plain[name].play();
       }
