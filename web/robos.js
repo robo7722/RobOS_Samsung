@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.4.2';
+  var VERSION = '1.4.3';
   var GLIDE = 300, LIFT = 8, SCALE = 0.05;
 
   // MARK: - Rob OS's own settings, kept on the TV (localStorage)
@@ -204,9 +204,12 @@
   for (var n = 0; n < names.length; n++) loadSound(names[n]);
 
   /** What has the focus now, to tell a move from a bump at the end of a row. */
+  /** As Rob OS's navigate(): the focus, what it shows (a value that changed), the open page and the scroll. */
   function focusKey() {
-    var list = document.querySelectorAll('.focus'), out = [];
-    for (var i = 0; i < list.length; i++) out.push(list[i]);
+    var list = document.querySelectorAll('.focus, .moving'), out = [document.body.className];
+    for (var i = 0; i < list.length; i++) out.push(list[i], list[i].className, list[i].textContent);
+    var sheets = document.querySelectorAll('.sheet.open, #tiles, #apps .grid, .sheet .rows');
+    for (var j = 0; j < sheets.length; j++) out.push(sheets[j].id + (sheets[j].style.transform || ''));
     return out;
   }
   function same(a, b) {
@@ -220,12 +223,9 @@
     var k = e.keyCode;
     if (booting || menu || page) return;
     if (k >= 37 && k <= 40) {
-      var before = focusKey(), drawer = document.body.className;
-      setTimeout(function () {
-        var moved = !same(before, focusKey()) || drawer !== document.body.className;
-        // A value changed with ← → in a sheet doesn't move the focus either: only the home screen bumps.
-        play(moved || document.querySelector('.sheet.open') ? 'focus' : 'bump');
-      }, 0);
+      var before = focusKey();
+      // Rob OS: a tick when anything moved or changed, a soft bump at an edge, everywhere (Settings too).
+      setTimeout(function () { play(same(before, focusKey()) ? 'bump' : 'focus'); }, 0);
     } else if (k === 13) {
       play('select');
     } else if (BACK[k]) {
@@ -315,13 +315,14 @@
 
   function boot() {
     var stage = $('stage'), body = document.body;
-    if (reduced) { applyWall(); return; }
+    // index.html already shows a black #rb-boot from the first frame, so nothing of the page flashes before it.
+    var b = $('rb-boot') || document.createElement('div');
+    if (reduced) { if (b.parentNode) b.parentNode.removeChild(b); body.className = body.className.replace(' rb-pre', ''); applyWall(); return; }
     booting = true;
-    body.className += ' rb-pre';
-    var b = document.createElement('div');
+    if (body.className.indexOf('rb-pre') < 0) body.className += ' rb-pre';
     b.id = 'rb-boot';
     b.innerHTML = '<div class="glow"></div><div class="logo"><img src="robos/mark.svg" alt=""><span>Rob<b>OS</b></span></div>';
-    stage.appendChild(b);
+    if (!b.parentNode) stage.appendChild(b);
     setTimeout(function () {
       b.className = 'go';
       if (buffers['robos-boot'] || !audio) play('robos-boot'); else bootSoundDue = now();

@@ -15,9 +15,11 @@
       document.documentElement.style.background = '#0B0B0D';
       document.body.className = 'night';
     }
+    document.body.className += ' rb-pre';   // Rob OS: nothing shows before its boot animation
   } catch (e) {}
 </script>
 <div id="stage">
+  <div id="rb-boot"></div>
   <div id="sky" class="layer">
     <div class="grad day"></div>
     <div class="grad night"></div>

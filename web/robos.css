@@ -286,3 +286,6 @@
 
 .rb-paged .sheet .box, .rb-paged #home #platter, .rb-paged #home #tiles, .rb-paged #rb-tiles, .rb-paged #rb-weather, .rb-paged #apps .grid { opacity: 0; }
 .sheet .box { -webkit-transition: opacity 0.25s; transition: opacity 0.25s; }
+
+/* Rob OS has no picks: Free My TV's title, tabs and pick cards never show */
+#title, #tabs, #cards { display: none !important; }
