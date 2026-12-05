@@ -589,9 +589,14 @@ var TV = (function () {
     }, true);
   }
 
+  function inputName(key, fallback) {
+    var names = (window.CONFIG || {}).inputNames || {};
+    return names[key] || fallback;
+  }
+
   function samsungInputs(done) {
-    var list = [{id: 'source:TV:1', key: 'live', label: null, symbol: 'live_tv', connected: true}];
-    for (var n = 1; n <= 4; n++) list.push({id: 'source:HDMI:' + n, key: 'hdmi' + n, label: 'HDMI ' + n, symbol: 'hdmi', connected: true});
+    var list = [{id: 'source:TV:1', key: 'live', label: inputName('live', null), symbol: 'live_tv', connected: true}];
+    for (var n = 1; n <= 4; n++) list.push({id: 'source:HDMI:' + n, key: 'hdmi' + n, label: inputName('hdmi' + n, 'HDMI ' + n), symbol: 'hdmi', connected: true});
     samsungSources(function (sources) {
       if (sources) {
         for (var i = 1; i < list.length; i++) list[i].connected = false;

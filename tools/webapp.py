@@ -15,7 +15,7 @@ import translate  # noqa: E402  (the catalogues and the keys the web app uses)
 
 GENERIC = {'tmdbKey': '', 'tmdbRegion': '', 'latitude': '', 'longitude': '', 'city': '', 'language': 'de',
            'currency': '', 'temperature': 'auto', 'theme': 'dark', 'showCrypto': False, 'hideAnimation': False, 'kidsPicks': False, 'hideApps': [],
-           'shelfApps': [], 'drawerFirst': False, 'homeButton': True, 'smartHub': False, 'openPicksIn': 'apps', 'clockFormat': 'auto'}
+           'shelfApps': [], 'drawerFirst': False, 'homeButton': True, 'smartHub': False, 'openPicksIn': 'apps', 'clockFormat': 'auto', 'inputNames': {}}
 
 
 def config_from_args(args):
@@ -86,6 +86,11 @@ def read_config(path):
         'rpdbKey': values.get('rpdb_key', '').strip(),
         # Trakt (Home Settings > Trakt): only the Client ID of the person's own API app; no secret (device code with PKCE).
         'traktClientId': values.get('trakt_client_id', '').strip(),
+        # Rename inputs on the pills and in the drawer, e.g. input_names=hdmi3:GigaTV, hdmi1:PlayStation
+        'inputNames': dict(
+            (part.split(':', 1)[0].strip().lower(), part.split(':', 1)[1].strip())
+            for part in values.get('input_names', '').split(',') if ':' in part
+        ),
     }
 
 
