@@ -9,9 +9,17 @@
 (function () {
   'use strict';
 
+  var VERSION = '1.4.0';
   var GLIDE = 300, LIFT = 8, SCALE = 0.05;
-  var reduced = false;
-  try { reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+
+  // MARK: - Rob OS's own settings, kept on the TV (localStorage)
+
+  function pref(name, fallback) {
+    try { var v = localStorage.getItem('robos.' + name); return v === null ? fallback : JSON.parse(v); } catch (e) { return fallback; }
+  }
+  function setPref(name, value) { try { localStorage.setItem('robos.' + name, JSON.stringify(value)); } catch (e) {} }
+
+  var reduced = pref('reducedMotion', false);
 
   function $(id) { return document.getElementById(id); }
   function now() { return window.performance && performance.now ? performance.now() : Date.now(); }
@@ -202,7 +210,7 @@
   var BACK = {8: 1, 27: 1, 461: 1, 10009: 1};
   document.addEventListener('keydown', function (e) {
     var k = e.keyCode;
-    if (booting || menu) return;
+    if (booting || menu || page) return;
     if (k >= 37 && k <= 40) {
       var before = focusKey(), drawer = document.body.className;
       setTimeout(function () {
@@ -231,14 +239,42 @@
       wall.style.backgroundImage = 'url("' + url + '")';
       wall.className = 'on';
     };
-    img.onerror = function () { if (url.indexOf('robos/') !== 0) showWall('robos/wallpaper.jpg'); };
+    img.onerror = function () { if (url.indexOf('robos/') !== 0) showWall('robos/wall/summit.jpg'); };
     img.src = url;
+  }
+
+  // MARK: - Background: the gallery (Rob OS's wallpapers), Bing's picture of the day, and changing on its own
+
+  var WALLS = [
+    ['bing', 'Bing-Bild des Tages', "Bing's picture of the day"],
+    ['yosemite', 'Yosemite', 'Yosemite', 'jpg'], ['summit', 'Gipfel', 'Summit', 'jpg'], ['dunes', 'Dünen', 'Dunes', 'jpg'],
+    ['forest', 'Wald', 'Forest', 'jpg'], ['northern-lights', 'Nordlichter', 'Northern lights', 'jpg'],
+    ['san-francisco', 'San Francisco', 'San Francisco', 'jpg'], ['midnight', 'Mitternacht', 'Midnight', 'svg'],
+    ['prism', 'Prisma', 'Prism', 'svg'], ['slate', 'Schiefer', 'Slate', 'svg']
+  ];
+
+  function de() { return /^de/.test((window.I18N && I18N.lang) || 'de'); }
+  function L(en, ge) { return de() ? ge : en; }
+  function wallName(id) { for (var i = 0; i < WALLS.length; i++) if (WALLS[i][0] === id) return de() ? WALLS[i][1] : WALLS[i][2]; return id; }
+  function wallUrl(w) { return w[0] === 'bing' ? null : (w[3] === 'svg' ? 'robos/wall/' : 'robos/wall/') + w[0] + '.' + w[3]; }
+  function thumbUrl(w) { return w[3] === 'svg' ? 'robos/wall/' + w[0] + '.svg' : 'robos/thumb/' + w[0] + '.jpg'; }
+
+  function applyWall() {
+    var id = pref('wall', 'bing');
+    var rotate = pref('rotate', 'off');
+    if (rotate !== 'off') {
+      // Changes by itself: every hour or every day, through the gallery (Bing's included).
+      var slot = Math.floor(Date.now() / (rotate === 'hour' ? 3600000 : 86400000));
+      id = WALLS[slot % WALLS.length][0];
+    }
+    if (id === 'bing') { bing(); return; }
+    for (var i = 0; i < WALLS.length; i++) if (WALLS[i][0] === id) showWall(wallUrl(WALLS[i]));
   }
 
   function bing() {
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem('robos.bing') || 'null'); } catch (e) {}
-    if (saved && saved.url) showWall(saved.url); else showWall('robos/wallpaper.jpg');
+    if (saved && saved.url) showWall(saved.url); else showWall('robos/wall/summit.jpg');
     if (saved && saved.day === today()) return;
     try {
       var x = new XMLHttpRequest();
@@ -257,11 +293,13 @@
   }
 
   // Once a day: the TV may stay on the home screen for days.
+  var lastWall = '';
   setInterval(function () {
-    var saved = null;
-    try { saved = JSON.parse(localStorage.getItem('robos.bing') || 'null'); } catch (e) {}
-    if (!saved || saved.day !== today()) bing();
-  }, 30 * 60000);
+    var key = pref('wall', 'bing') + pref('rotate', 'off') + Math.floor(Date.now() / 3600000) + today();
+    if (key !== lastWall) { lastWall = key; applyWall(); }
+    evening();
+    weather();
+  }, 5 * 60000);
 
   // MARK: - Boot animation and the page coming in
 
@@ -269,7 +307,7 @@
 
   function boot() {
     var stage = $('stage'), body = document.body;
-    if (reduced) { bing(); return; }
+    if (reduced) { applyWall(); return; }
     booting = true;
     body.className += ' rb-pre';
     var b = document.createElement('div');
@@ -280,7 +318,7 @@
       b.className = 'go';
       if (buffers['robos-boot'] || !audio) play('robos-boot'); else bootSoundDue = now();
     }, 40);
-    bing();
+    applyWall();
     setTimeout(function () { b.className = 'go out'; }, 1220);
     setTimeout(function () {
       if (b.parentNode) b.parentNode.removeChild(b);
@@ -298,32 +336,55 @@
     if (!box) { box = document.createElement('div'); box.id = 'rb-weather'; top.appendChild(box); }
     var w = D.weather;
     if (!w) { box.className = ''; return; }
-    var key = [D.city, w.code, w.isDay, D.degrees(w.temp)].join('|');
+    var style = pref('weatherStyle', 'standard'), greet = pref('greeting', false);
+    var key = [D.city, w.code, w.isDay, D.degrees(w.temp), style, greet, greeting()].join('|');
     if (box.getAttribute('data-k') === key) return;
     box.setAttribute('data-k', key);
     box.innerHTML = '';
-    var city = document.createElement('div');
-    city.className = 'city';
-    city.textContent = D.city || '';
-    box.appendChild(city);
-    var s = document.createElement('span');
-    s.className = 'sym';
-    var url = 'url(symbols/' + D.symbol(w.code, w.isDay) + '.png)';
-    s.style.webkitMaskImage = s.style.maskImage = url;
-    box.appendChild(s);
-    var main = document.createElement('div');
-    main.className = 'main';
-    main.innerHTML = '<div class="temp"></div><div class="cond"></div>';
-    main.firstChild.textContent = D.degrees(w.temp);
-    main.lastChild.textContent = D.condition(w.code, w.isDay);
-    box.appendChild(main);
-    box.className = 'on';
+    function add(cls, text, parent) { var d = document.createElement(cls === 'sym' ? 'span' : 'div'); d.className = cls; if (text) d.textContent = text; (parent || box).appendChild(d); return d; }
+    function symbol(parent) { var s = add('sym', '', parent); s.style.webkitMaskImage = s.style.maskImage = 'url(symbols/' + D.symbol(w.code, w.isDay) + '.png)'; return s; }
+    if (greet) add('greet', greeting());
+    if (style === 'compact') {
+      // Compact: the temperature, then a small symbol beside the condition and the place.
+      add('temp', D.degrees(w.temp));
+      var line = add('line', '');
+      symbol(line);
+      line.appendChild(document.createTextNode(D.condition(w.code, w.isDay) + (D.city ? ' · ' + D.city : '')));
+    } else {
+      add('city', D.city || '');
+      if (style !== 'noicon') symbol();
+      var main = add('main', '');
+      add('temp', D.degrees(w.temp), main);
+      add('cond', D.condition(w.code, w.isDay), main);
+    }
+    box.className = 'on ' + style;
   }
   setInterval(weather, 20000);
 
+  function greeting() {
+    var h = new Date().getHours();
+    return h < 5 ? L('Good night', 'Gute Nacht') : h < 11 ? L('Good morning', 'Guten Morgen') : h < 18 ? L('Good afternoon', 'Guten Tag') : h < 22 ? L('Good evening', 'Guten Abend') : L('Good night', 'Gute Nacht');
+  }
+
+  // MARK: - Evening mode: the background and the glass dimmer from a chosen hour until 06:00
+
+  function evening() {
+    var from = pref('evening', 0), h = new Date().getHours(), on = from > 0 && (h >= from || h < 6), b = document.body;
+    var has = (' ' + b.className + ' ').indexOf(' rb-evening ') >= 0;
+    if (on && !has) b.className += ' rb-evening';
+    else if (!on && has) b.className = (' ' + b.className + ' ').replace(' rb-evening ', ' ').replace(/^\s+|\s+$/g, '');
+  }
+
+  function motionClass() {
+    var b = document.body, has = (' ' + b.className + ' ').indexOf(' rb-still ') >= 0;
+    if (reduced && !has) b.className += ' rb-still';
+    else if (!reduced && has) b.className = (' ' + b.className + ' ').replace(' rb-still ', ' ').replace(/^\s+|\s+$/g, '');
+  }
+
   // MARK: - The time's menu (Rob OS: it drops from the clock, Control Center style)
 
-  var menu = null, menuItems = [], menuAt = 0;
+  var menu = null, menuItems = [], menuAt = 0, menuFresh = false;
+  document.addEventListener('keyup', function (e) { if (e.keyCode === 13) menuFresh = false; }, true);
 
   function closeMenu() {
     if (!menu) return;
@@ -357,6 +418,8 @@
       list.appendChild(row);
     });
     menuAt = 0;
+    menuFresh = true;
+    setTimeout(function () { menuFresh = false; }, 900);   // a remote that sends no keyup
     menuFocus();
     var stage = $('stage');
     stage.appendChild(menu);
@@ -380,6 +443,7 @@
     var k = e.keyCode;
     e.stopPropagation();
     e.preventDefault();
+    if (k === 13 && (e.repeat || menuFresh)) return;   // OK still held from opening the menu
     if (k === 38 || k === 40) {
       var n = Math.max(0, Math.min(menuItems.length - 1, menuAt + (k === 40 ? 1 : -1)));
       play(n === menuAt ? 'bump' : 'focus');
@@ -427,6 +491,219 @@
     if (key.split('|')[1] && !before.split('|')[1]) flow(document.querySelectorAll('#apps .cell'), 26);
   }
 
+  // MARK: - Apps: sorting (Alphabetically, Usage count, Custom), usage, recent apps, hidden apps
+
+  function used(id) {
+    var counts = pref('usage', {}), recent = pref('recent', []);
+    counts[id] = (counts[id] || 0) + 1;
+    setPref('usage', counts);
+    var at = recent.indexOf(id);
+    if (at >= 0) recent.splice(at, 1);
+    recent.unshift(id);
+    setPref('recent', recent.slice(0, 12));
+  }
+
+  function sortApps(list) {
+    var how = pref('sort', 'alpha'), out = list.slice(), counts = pref('usage', {}), order = pref('order', []);
+    function name(a) { return (a.title || a.id || '').toLowerCase(); }
+    function alpha(a, b) { return name(a) < name(b) ? -1 : name(a) > name(b) ? 1 : 0; }
+    if (how === 'usage') out.sort(function (a, b) { return (counts[b.id] || 0) - (counts[a.id] || 0) || alpha(a, b); });
+    else if (how === 'custom') {
+      out.sort(function (a, b) {
+        var x = order.indexOf(a.id), y = order.indexOf(b.id);
+        if (x < 0 && y < 0) return alpha(a, b);
+        if (x < 0) return 1;
+        if (y < 0) return -1;
+        return x - y;
+      });
+    } else out.sort(alpha);
+    return out;
+  }
+
+  /** Moving an app in the drawer keeps its new place: Custom order. */
+  function customOrder(list) {
+    setPref('order', list.map(function (a) { return a.id; }));
+    setPref('sort', 'custom');
+  }
+
+  function isHidden(id) { return pref('hidden', []).indexOf(id) >= 0; }
+  function hide(id, on) {
+    var h = pref('hidden', []), at = h.indexOf(id);
+    if (on && at < 0) h.push(id);
+    if (!on && at >= 0) h.splice(at, 1);
+    setPref('hidden', h);
+  }
+
+  // MARK: - Pages over Settings and Home: the background gallery, hidden apps, recent apps
+
+  var page = null;
+
+  function closePage() {
+    if (!page) return;
+    var p = page;
+    page = null;
+    p.node.className = 'rb-page';
+    document.body.className = (' ' + document.body.className + ' ').replace(' rb-paged ', ' ').replace(/^\s+|\s+$/g, '');
+    setTimeout(function () { if (p.node.parentNode) p.node.parentNode.removeChild(p.node); }, 300);
+    if (window.RobOSHome) RobOSHome.settingsChanged();
+    if (p.done) p.done();
+  }
+
+  /** A page: a title pill at the left, and a grid of pictures (cols > 1) or a list of rows at the right. */
+  function openPage(title, items, cols, done, at) {
+    closePage();
+    var node = document.createElement('div');
+    node.className = 'rb-page';
+    node.innerHTML = '<div class="title"></div><div class="body"></div>';
+    node.firstChild.textContent = title;
+    var body = node.lastChild;
+    items.forEach(function (it, i) {
+      var cell = document.createElement('div');
+      if (cols > 1) {
+        cell.className = 'pic';
+        cell.style.left = (i % cols) * 376 + 'px';
+        cell.style.top = Math.floor(i / cols) * 262 + 'px';
+        var face = document.createElement('div');
+        face.className = 'face';
+        if (it.thumb) face.style.backgroundImage = 'url("' + it.thumb + '")';
+        else face.innerHTML = '<span class="word"></span>';
+        if (!it.thumb) face.firstChild.textContent = it.label;
+        cell.appendChild(face);
+        var ring = document.createElement('div');
+        ring.className = 'ring';
+        edge(ring);
+        cell.appendChild(ring);
+        var label = document.createElement('div');
+        label.className = 'label';
+        label.textContent = it.label + (it.on ? '  ✓' : '');
+        cell.appendChild(label);
+      } else {
+        cell.className = 'row';
+        cell.textContent = it.label;
+        if (it.value) { var v = document.createElement('span'); v.className = 'value'; v.textContent = it.value; cell.appendChild(v); }
+      }
+      cell.onmouseover = function () { page.at = i; pageFocus(); };
+      cell.onclick = function () { page.at = i; pageOk(); };
+      body.appendChild(cell);
+    });
+    if (!items.length) {
+      var empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = L('Nothing here.', 'Hier ist nichts.');
+      body.appendChild(empty);
+    }
+    $('stage').appendChild(node);
+    page = {node: node, items: items, cols: cols, at: Math.max(0, Math.min(items.length - 1, at || 0)), done: done};
+    if ((' ' + document.body.className + ' ').indexOf(' rb-paged ') < 0) document.body.className += ' rb-paged';
+    pageFocus();
+    flow(body.children, cols > 1 ? 26 : 38);
+    setTimeout(function () { if (page && page.node === node) node.className = 'rb-page on'; }, 20);
+  }
+
+  function pageFocus() {
+    var cells = page.node.lastChild.children;
+    for (var i = 0; i < cells.length; i++) cells[i].className = cells[i].className.replace(/ focus/g, '') + (i === page.at ? ' focus' : '');
+    var row = Math.floor(page.at / page.cols), shift = page.cols > 1 ? Math.max(0, row - 1) * 262 : Math.max(0, page.at - 6) * 78;
+    page.node.lastChild.style.webkitTransform = page.node.lastChild.style.transform = 'translateY(' + (-shift) + 'px)';
+  }
+
+  function pageOk() {
+    var it = page.items[page.at];
+    if (it && it.run) it.run();
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (!page || menu) return;
+    var k = e.keyCode, n = page.items.length, c = page.cols, to = page.at;
+    e.stopPropagation();
+    e.preventDefault();
+    if (k === 37 && c > 1 && page.at % c > 0) to--;
+    else if (k === 39 && c > 1 && page.at % c < c - 1 && page.at + 1 < n) to++;
+    else if (k === 38) to -= c;
+    else if (k === 40) to = Math.min(n - 1, to + c > n - 1 && Math.floor(to / c) < Math.floor((n - 1) / c) ? n - 1 : to + c);
+    else if (k === 13) { if (!e.repeat) { play('select'); pageOk(); } return; }
+    else if (BACK[k] || (k === 37 && (c === 1 || page.at % c === 0))) { play('back'); closePage(); return; }
+    else return;
+    if (to < 0 || to >= n || to === page.at) { play('bump'); return; }
+    play('focus');
+    page.at = to;
+    pageFocus();
+  }, true);
+
+  function gallery() {
+    var current = pref('wall', 'bing'), at = 0;
+    var items = WALLS.map(function (w, i) {
+      if (w[0] === current) at = i;
+      return {label: de() ? w[1] : w[2], thumb: w[0] === 'bing' ? bingThumb() : thumbUrl(w), on: w[0] === current,
+        run: function () { setPref('wall', w[0]); setPref('rotate', 'off'); applyWall(); gallery(); }};
+    });
+    openPage(L('Background', 'Hintergrund'), items, 3, null, at);
+  }
+
+  function bingThumb() {
+    try { var s = JSON.parse(localStorage.getItem('robos.bing') || 'null'); if (s && s.url) return s.url.replace('_1920x1080', '_400x240'); } catch (e) {}
+    return null;
+  }
+
+  function hiddenPage(at) {
+    var ids = pref('hidden', []);
+    RobOSHome.hiddenApps(function (list) {
+      var items = [];
+      list.forEach(function (a) {
+        if (ids.indexOf(a.id) >= 0) items.push({label: a.title || a.id, value: L('Show', 'Einblenden'), run: function () { hide(a.id, false); RobOSHome.reload(); hiddenPage(page ? page.at : 0); }});
+      });
+      openPage(L('Hidden apps', 'Ausgeblendete Apps'), items, 1, null, at);
+    });
+  }
+
+  function recents() {
+    var ids = pref('recent', []), apps = window.RobOSHome ? RobOSHome.apps() : [], items = [];
+    ids.forEach(function (id) {
+      for (var i = 0; i < apps.length; i++) if (apps[i].id === id) {
+        (function (a) { items.push({label: a.title || a.id, thumb: a.icon || null, run: function () { closePage(); RobOSHome.launch(a); }}); })(apps[i]);
+        break;
+      }
+    });
+    openPage(L('Recent apps', 'Letzte Apps'), items.slice(0, 9), 3);
+  }
+
+  // MARK: - Rob OS's rows in Settings, by section (General, Apps, Background, Widgets, System)
+
+  function cycle(name, values, d, fallback) {
+    var i = values.indexOf(pref(name, fallback));
+    setPref(name, values[(i + (d || 1) + values.length) % values.length]);
+  }
+
+  function rows(cat) {
+    var out = [];
+    if (cat === 0) {
+      var ev = pref('evening', 0), sort = pref('sort', 'alpha');
+      out.push({label: L('Sounds', 'Töne'), toggle: pref('sounds', true), step: function () { setPref('sounds', !pref('sounds', true)); }});
+      out.push({label: L('Reduce motion', 'Bewegung reduzieren'), toggle: reduced, step: function () { reduced = !reduced; setPref('reducedMotion', reduced); motionClass(); }});
+      out.push({label: L('Evening mode', 'Abendmodus'), value: ev ? L('From ', 'Ab ') + ev + ':00' : L('Off', 'Aus'),
+        step: function (d) { cycle('evening', [0, 18, 19, 20, 21, 22, 23], d, 0); evening(); }});
+      out.push({label: L('App sorting', 'App-Sortierung'), value: sort === 'usage' ? L('Usage count', 'Nach Nutzung') : sort === 'custom' ? L('Custom order', 'Eigene') : L('Alphabetically', 'Alphabetisch'),
+        step: function (d) { cycle('sort', ['alpha', 'usage', 'custom'], d, 'alpha'); RobOSHome.reload(); }});
+    } else if (cat === 1) {
+      var n = pref('hidden', []).length;
+      out.push({label: L('Hidden apps', 'Ausgeblendete Apps'), value: String(n), opens: true, step: function (d) { if (d >= 0) hiddenPage(0); }});
+    } else if (cat === 2) {
+      var rot = pref('rotate', 'off');
+      out.push({label: L('Wallpaper', 'Hintergrundbild'), value: rot === 'off' ? wallName(pref('wall', 'bing')) : L('Changing', 'Wechselnd'), opens: true, step: function (d) { if (d >= 0) gallery(); }});
+      out.push({label: L('Change wallpaper', 'Bild wechseln'), value: rot === 'hour' ? L('Every hour', 'Stündlich') : rot === 'day' ? L('Every day', 'Täglich') : L('Off', 'Aus'),
+        step: function (d) { cycle('rotate', ['off', 'hour', 'day'], d, 'off'); applyWall(); }});
+    } else if (cat === 3) {
+      var ws = pref('weatherStyle', 'standard');
+      out.push({label: L('Weather style', 'Wetter-Stil'), value: ws === 'noicon' ? L('No icon', 'Ohne Symbol') : ws === 'compact' ? L('Compact', 'Kompakt') : 'Standard',
+        step: function (d) { cycle('weatherStyle', ['standard', 'noicon', 'compact'], d, 'standard'); weather(); }});
+      out.push({label: L('Greeting', 'Begrüßung'), toggle: pref('greeting', false), step: function () { setPref('greeting', !pref('greeting', false)); weather(); }});
+    } else if (cat === 4) {
+      out.push({label: L('Version', 'Version'), value: 'Rob OS ' + VERSION, okOnly: true, step: function () {}});
+      out.push({label: L('Restart Rob OS', 'Rob OS neu starten'), value: '›', step: function (d) { if (d >= 0) location.reload(); }});
+    }
+    return out;
+  }
+
   // MARK: - Start
 
   function start() {
@@ -437,6 +714,8 @@
       sky.insertBefore(wall, sky.querySelector('canvas'));
     }
     edges();
+    evening();
+    motionClass();
     weather();
     setTimeout(weather, 3000);
     boot();
@@ -456,7 +735,14 @@
       else if (!sheet && has) b.className = (' ' + b.className + ' ').replace(' rb-sheet ', ' ').replace(/^\s+|\s+$/g, '');
     },
     play: play,
-    menu: openMenu
+    menu: openMenu,
+    rows: rows,
+    sortApps: sortApps,
+    customOrder: customOrder,
+    used: used,
+    isHidden: isHidden,
+    hide: hide,
+    recents: recents
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

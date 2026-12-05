@@ -421,6 +421,7 @@
     }
     shelf = out;
     others = apps.filter(function (x) { return shelf.indexOf(x) < 0; });
+    if (window.RobOS) others = RobOS.sortApps(others);   // Rob OS: App sorting
   }
 
   // MARK: - Focus
@@ -450,7 +451,7 @@
     list = document.querySelectorAll('#drawer .key');
     for (i = 0; i < list.length; i++) setClass(list[i], 'focus', st.zone === Z.DRAWER && st.drawer === i);
     list = document.querySelectorAll('#apps .cell');
-    for (i = 0; i < list.length; i++) setClass(list[i], 'focus', st.zone === Z.APPS && st.grid === i);
+    for (i = 0; i < list.length; i++) { setClass(list[i], 'focus', st.zone === Z.APPS && st.grid === i); setClass(list[i], 'moving', gridMoving === i); }
     // Rob OS: the dock and the drawer scroll together, as one page, once the focus is past the third row.
     var rows = Math.max(1, Math.ceil(others.length / GRID_COLS)), r = Math.floor(st.grid / GRID_COLS), first = Math.max(0, Math.min(rows - 4, r - 2));
     if (st.zone !== Z.APPS) first = 0;
@@ -523,13 +524,14 @@
       var r = el('button', 'round input', buttons);
       sym(x.symbol, r);
       el('div', 'tip', r, x.label || tr('light|Live TV'));
+      if (x.key !== 'live') el('span', 'dot', r);   // Rob OS: a cable is in
       hover(r, Z.TOP, 3 + topRuns.length);
       topRuns.push(launcher(x.id, x.label || tr('Live TV')));
     }
     var c = el('button', 'round last rb-clock', buttons);
     el('div', 'tip', c, $('smallclock').textContent);
     hover(c, Z.TOP, 3 + topRuns.length);
-    topRuns.push(function () { if (window.RobOS) RobOS.menu(c, [[tr('light|Settings'), openSettings], TV.canOpenSettings ? [tr('TV Settings'), tvSettings] : null]); });
+    topRuns.push(function () { if (window.RobOS) RobOS.menu(c, [[tr('light|Settings'), openSettings], TV.canOpenSettings ? [tr('TV Settings'), tvSettings] : null, [rb('Recent apps', 'Letzte Apps'), RobOS.recents]]); });
     buttonsRoom = -1;
     placeButtons();
   }
@@ -1153,16 +1155,30 @@
     'About this TV': 4, 'TV Settings': 4
   };
 
+  var picksRow = {};
+
   function catName(i) { return /^de/.test(I18N.lang) ? CATS[i][1] : CATS[i][0]; }
+
+  // Free My TV's picks rows: Rob OS has no picks, so they and the services and Trakt rows under them stay out.
+  var PICK_ROWS = ['Picks per tab', 'Cartoons and anime', 'TMDB key', 'Picks without a key', 'Watchmode key', 'Posters with ratings',
+    'RPDB key', 'Picks from', 'Open picks in', 'Watch from the screensaver', 'Background blur'];
 
   /** The rows of the section st.cat shows. */
   function catRows() {
-    var all = settingRows(), out = [], cat = 1, byLabel = {};
+    var all = settingRows(), out = [], cat = 1, byLabel = {}, inPicks = false;
+    picksRow = {};
+    for (var p = 0; p < all.length; p++) {
+      if (PICK_ROWS.indexOf(all[p].label) >= 0 || PICK_ROWS.map(tr).indexOf(all[p].label) >= 0) inPicks = true;
+      else if (CAT_OF.hasOwnProperty(all[p].label) || (function (l) { for (var k2 in CAT_OF) if (CAT_OF.hasOwnProperty(k2) && tr(k2) === l) return true; return false; })(all[p].label)) inPicks = false;
+      if (inPicks) picksRow[all[p].label] = true;
+    }
     for (var k in CAT_OF) if (CAT_OF.hasOwnProperty(k)) byLabel[tr(k)] = CAT_OF[k];
     for (var i = 0; i < all.length; i++) {
       if (byLabel.hasOwnProperty(all[i].label)) cat = byLabel[all[i].label];
-      if (cat === st.cat && all[i].label !== tr('Small clock')) out.push(all[i]);   // Rob OS: the time is always in its pill
+      if (cat === st.cat && !picksRow[all[i].label] && all[i].label !== tr('Small clock')) out.push(all[i]);   // Rob OS: the time is always in its pill
     }
+    for (var s = 0; s < out.length; s++) if (out[s].label === tr('Shelf')) out[s].label = 'Dock';   // Rob OS calls it the dock
+    if (window.RobOS) out = st.cat === 2 ? RobOS.rows(st.cat).concat(out) : out.concat(RobOS.rows(st.cat));   // Background: the wallpaper first
     return out;
   }
 
@@ -1762,6 +1778,7 @@
   function launcher(id, name, params) {
     return function () {
       lookingUp = '';
+      if (window.RobOS) RobOS.used(id);   // Rob OS: usage order and Recent apps
       TV.launch(id, params || null, function (ok) {
         if (!ok) toast(trf("Couldn't open {app}.", {app: I18N.name(name || id)}));
       });
@@ -1838,7 +1855,7 @@
   }
 
   function activate() {
-    if (moving >= 0) { moving = -1; updateFocus(); return; }   // Rob OS: puts the moved card down
+    if (moving >= 0 || gridMoving >= 0) { moving = gridMoving = -1; updateFocus(); return; }   // Rob OS: puts the moved card down
     switch (st.zone) {
       case Z.TOP:
         if (st.top < 3) return;
@@ -1926,6 +1943,7 @@
         else if (dy < 0) { closeDrawer(); return; }
         break;
       case Z.APPS:
+        if (gridMoving >= 0) { moveGrid(dx, dy); return; }
         var g = st.grid + dx + dy * GRID_COLS;
         if (dy < 0 && st.grid < GRID_COLS) { closeSheets(); return; }   // Rob OS: Up from the first row goes back to the dock
         if (dy > 0 && g >= others.length && Math.floor(st.grid / GRID_COLS) < Math.floor((others.length - 1) / GRID_COLS)) g = others.length - 1;
@@ -1965,7 +1983,7 @@
   }
 
   function back() {
-    if (moving >= 0) { moving = -1; updateFocus(); return; }
+    if (moving >= 0 || gridMoving >= 0) { moving = gridMoving = -1; updateFocus(); return; }
     if (st.zone === Z.EDIT) {
       setClass($('shelfedit'), 'open', false);
       openSettings();
@@ -2185,7 +2203,7 @@
 
   var okTimer = 0, okHeld = false, okWaiting = false, HOLD_MS = 550;
 
-  function holdable() { return (st.zone === Z.SHELF && shelf[st.shelf] && moving < 0) || (st.zone === Z.APPS && others[st.grid]); }
+  function holdable() { return (st.zone === Z.SHELF && shelf[st.shelf] && moving < 0) || (st.zone === Z.APPS && others[st.grid] && gridMoving < 0); }
 
   function okDown(e) {
     if (e.repeat || okWaiting) return;   // held: the timer decides
@@ -2206,6 +2224,10 @@
   /** Rob OS's own words, German or English (the catalogues don't have them). */
   function rb(en, de) { return /^de/.test(I18N.lang) ? de : en; }
 
+  var gridMoving = -1;   // the drawer app being moved (Custom order)
+
+  function reloadApps() { loadApps(function () { renderAll(); if (st.zone === Z.APPS) { renderApps(); st.grid = Math.max(0, Math.min(others.length - 1, st.grid)); fitLogos($('apps')); updateFocus(); } }); }
+
   var moving = -1;   // the dock card being moved with ← →, or -1
 
   function appMenu() {
@@ -2220,8 +2242,11 @@
     } else {
       var other = others[st.grid];
       anchorNode = document.querySelectorAll('#apps .cell')[st.grid];
+      var gi = st.grid;
       items = [[rb('Open', 'Öffnen'), launcher(other.id, other.title)],
-        [rb('Add to Dock', 'Zum Dock hinzufügen'), function () { dockSet(other, true); }]];
+        [rb('Move', 'Verschieben'), function () { RobOS.customOrder(others); gridMoving = gi; updateFocus(); }],
+        [rb('Add to Dock', 'Zum Dock hinzufügen'), function () { dockSet(other, true); }],
+        [rb('Hide', 'Ausblenden'), function () { RobOS.hide(other.id, true); reloadApps(); }]];
     }
     RobOS.menu(anchorNode, items, true);
   }
@@ -2236,6 +2261,20 @@
     renderShelf();
     if (st.zone === Z.APPS) { renderApps(); st.grid = Math.max(0, Math.min(others.length - 1, st.grid)); fitLogos($('apps')); if (!others.length) closeSheets(); }
     else st.shelf = Math.max(0, Math.min(shelf.length - 1, st.shelf));
+    updateFocus();
+  }
+
+  /** Moving a drawer app in Custom order: the arrows carry it; Up from the first row puts it in the dock. */
+  function moveGrid(dx, dy) {
+    var from = gridMoving, to = from + dx + dy * GRID_COLS;
+    if (dy < 0 && from < GRID_COLS) { var app = others[from]; gridMoving = -1; dockSet(app, true); closeSheets(); st.shelf = shelf.length - 1; revealShelf(); updateFocus(); return; }
+    if (to < 0 || to >= others.length || (dx && Math.floor(to / GRID_COLS) !== Math.floor(from / GRID_COLS))) return;
+    var moved = others.splice(from, 1)[0];
+    others.splice(to, 0, moved);
+    RobOS.customOrder(others);
+    renderApps();
+    fitLogos($('apps'));
+    gridMoving = st.grid = to;
     updateFocus();
   }
 
@@ -2286,6 +2325,7 @@
   /** hide_apps in config.properties: left out of the shelf, All Apps and the picks, by id or name (part of it). */
   var HIDE = (CONFIG.hideApps || []).map(function (s) { return s.toLowerCase(); });
   function hidden(app) {
+    if (window.RobOS && RobOS.isHidden(app.id)) return true;   // Rob OS: hidden in the drawer's menu
     var id = (app.id || '').toLowerCase(), title = (app.title || '').toLowerCase();
     for (var i = 0; i < HIDE.length; i++) if (id.indexOf(HIDE[i]) >= 0 || title.indexOf(HIDE[i]) >= 0) return true;
     return false;
@@ -2384,6 +2424,15 @@
   // Until Inter is in, the small clock has the fallback font's width: measured again then (and on every minute anyway).
   window.addEventListener('load', placeButtons);
   try { document.fonts.ready.then(placeButtons); } catch (e) {}
+  window.RobOSHome = {
+    apps: function () { return apps; },
+    hiddenApps: function (done) { TV.apps(function (list) { done(list); }); },
+    launch: function (app) { launcher(app.id, app.title)(); },
+    reload: reloadApps,
+    settingsChanged: function () { if (st.zone === Z.SETTINGS) renderSettings(); },
+    rb: rb
+  };
+
   loadApps(function () {
     renderAll();
     restInDrawer();
