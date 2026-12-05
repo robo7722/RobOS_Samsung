@@ -290,6 +290,37 @@
     }, 1600);
   }
 
+  // MARK: - Weather at the left (Rob OS's home): the city, the symbol, the temperature and the condition
+
+  function weather() {
+    var top = $('top'), box = $('rb-weather'), D = window.Data;
+    if (!top || !D) return;
+    if (!box) { box = document.createElement('div'); box.id = 'rb-weather'; top.appendChild(box); }
+    var w = D.weather;
+    if (!w) { box.className = ''; return; }
+    var key = [D.city, w.code, w.isDay, D.degrees(w.temp)].join('|');
+    if (box.getAttribute('data-k') === key) return;
+    box.setAttribute('data-k', key);
+    box.innerHTML = '';
+    var city = document.createElement('div');
+    city.className = 'city';
+    city.textContent = D.city || '';
+    box.appendChild(city);
+    var s = document.createElement('span');
+    s.className = 'sym';
+    var url = 'url(symbols/' + D.symbol(w.code, w.isDay) + '.png)';
+    s.style.webkitMaskImage = s.style.maskImage = url;
+    box.appendChild(s);
+    var main = document.createElement('div');
+    main.className = 'main';
+    main.innerHTML = '<div class="temp"></div><div class="cond"></div>';
+    main.firstChild.textContent = D.degrees(w.temp);
+    main.lastChild.textContent = D.condition(w.code, w.isDay);
+    box.appendChild(main);
+    box.className = 'on';
+  }
+  setInterval(weather, 20000);
+
   // MARK: - Start
 
   function start() {
@@ -300,13 +331,23 @@
       sky.insertBefore(wall, sky.querySelector('canvas'));
     }
     edges();
+    weather();
+    setTimeout(weather, 3000);
     boot();
     follow();
   }
 
   window.RobOS = {
     /** home.js calls this after every focus change. */
-    focus: function () { edges(); follow(); },
+    focus: function () {
+      edges();
+      follow();
+      weather();
+      // A settings page covers the home screen's dock, as Rob OS's Settings do (its pills and time stay).
+      var sheet = !!document.querySelector('.sheet.open:not(#apps)'), b = document.body, has = (' ' + b.className + ' ').indexOf(' rb-sheet ') >= 0;
+      if (sheet && !has) b.className += ' rb-sheet';
+      else if (!sheet && has) b.className = (' ' + b.className + ' ').replace(' rb-sheet ', ' ').replace(/^\s+|\s+$/g, '');
+    },
     play: play
   };
 

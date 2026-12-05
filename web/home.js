@@ -123,7 +123,7 @@
   ];
   // Apps shown at once, as on Android: 8 (today's smallest tiles, 178 wide); the shelf scrolls for the rest. The
   // built-in list keeps 8 too.
-  var SHELF_VISIBLE = 8, FEW_APPS = 8;
+  var SHELF_VISIBLE = 6, FEW_APPS = 8;   // Rob OS: six large cards in the dock
 
   function shelfKey(app) {
     for (var i = 0; i < SHELF.length; i++) if (SHELF[i][1].test(app.id) || SHELF[i][2].test(app.title)) return SHELF[i];
@@ -451,8 +451,13 @@
     for (i = 0; i < list.length; i++) setClass(list[i], 'focus', st.zone === Z.DRAWER && st.drawer === i);
     list = document.querySelectorAll('#apps .cell');
     for (i = 0; i < list.length; i++) setClass(list[i], 'focus', st.zone === Z.APPS && st.grid === i);
-    var rows = Math.max(1, Math.ceil(others.length / 5)), r = Math.floor(st.grid / 5), first = Math.max(0, Math.min(rows - 3, r - 1));
-    $('apps').lastChild.style.webkitTransform = $('apps').lastChild.style.transform = 'translateY(' + (-first * 239) + 'px)';
+    // Rob OS: the dock and the drawer scroll together, as one page, once the focus is past the third row.
+    var rows = Math.max(1, Math.ceil(others.length / GRID_COLS)), r = Math.floor(st.grid / GRID_COLS), first = Math.max(0, Math.min(rows - 4, r - 2));
+    if (st.zone !== Z.APPS) first = 0;
+    $('apps').lastChild.style.webkitTransform = $('apps').lastChild.style.transform = 'translateY(' + (-first * GRID_STEP) + 'px)';
+    var page = st.zone === Z.APPS ? 'translateY(' + (-678 - first * GRID_STEP) + 'px)' : '';
+    $('home').style.webkitTransform = $('home').style.transform = page;
+    setClass(body, 'apps-open', st.zone === Z.APPS);
     focusRows($('settings'), st.row, st.zone === Z.SETTINGS);
     focusRows($('shelfedit'), st.edit, st.zone === Z.EDIT);
     focusRows($('langpick'), st.lang, st.zone === Z.LANG);
@@ -527,7 +532,8 @@
     var room = on ? clock.offsetWidth + 16 : 0, list = $('buttons').children;
     if (room === buttonsRoom) return;
     buttonsRoom = room;
-    for (var b = 0; b < list.length; b++) startAt(list[b], 1596 + 88 * b - room);
+    // Rob OS: pills with their names at the top left, one after another.
+    for (var b = 0, x = 84; b < list.length; b++) { startAt(list[b], x); x += list[b].offsetWidth + 14; }
   }
 
   function renderQuotes() {
@@ -681,15 +687,15 @@
   var shelfFirst = 0, tileStep = 0, tileLeft = 0;
 
   function renderShelf() {
-    var n = Math.min(shelf.length, SHELF_VISIBLE), gap = 48, pad = 40;
-    // 16:9 tiles, as on Android: never taller than 126, and the glass keeps its bottom edge.
-    var tw = Math.min(126 * 16 / 9, (1760 - Math.max(0, n - 1) * gap) / Math.max(1, n)), th = tw * 9 / 16;
+    var n = Math.min(shelf.length, SHELF_VISIBLE), gap = 26, pad = 23;
+    // Rob OS: 270 x 152 cards (16:9), the glass card's bottom edge at 997.
+    var tw = Math.min(270, (1750 - Math.max(0, n - 1) * gap) / Math.max(1, n)), th = tw * 9 / 16;
     var width = n * tw + Math.max(0, n - 1) * gap, left = (1920 - width) / 2;
     var platter = $('platter');
     platter.style.display = n ? '' : 'none';
     platter.style.left = (left - pad) + 'px';
     platter.style.width = (width + 2 * pad) + 'px';
-    platter.style.top = (814 + 126 - th) + 'px';
+    platter.style.top = (820 + 152 - th - pad) + 'px';
     platter.style.height = (th + 2 * pad) + 'px';
     endAt($('quotes'), 1920 - left - width);
     var tiles = $('tiles');
@@ -699,7 +705,7 @@
     shelfFirst = Math.max(0, Math.min(shelfFirst, shelf.length - n));
     for (var i = 0; i < shelf.length; i++) {
       var t = el('div', 'tile', tiles);
-      t.style.top = (854 + 126 - th) + 'px';
+      t.style.top = (820 + 152 - th) + 'px';
       t.style.width = tw + 'px';
       t.style.height = th + 'px';
       face(shelf[i], t, wordFit(shelf[i].title, tw, 30));
@@ -915,19 +921,22 @@
     var grid = sheet.lastChild;
     grid.innerHTML = '';
     for (var i = 0; i < others.length; i++) {
-      var r = Math.floor(i / 5), c = i % 5, cell = el('div', 'cell', grid);
-      startAt(cell, 130 + c * 340);
-      cell.style.top = (196 + r * 239) + 'px';
-      face(others[i], el('div', 'face', cell), wordFit(others[i].title, 300, 34));
+      var r = Math.floor(i / GRID_COLS), c = i % GRID_COLS, cell = el('div', 'cell', grid);
+      startAt(cell, 85 + c * 296);
+      cell.style.top = (GRID_TOP + r * GRID_STEP) + 'px';
+      face(others[i], el('div', 'face', cell), wordFit(others[i].title, 270, 30));
       el('div', 'label', cell, I18N.name(others[i].title));
       hover(cell, Z.APPS, i);
     }
   }
 
-  function openApps() {
+  // Rob OS: All Apps is the drawer below the dock, in the dock's cards, six to a row; the page scrolls with it.
+  var GRID_COLS = 6, GRID_TOP = 365, GRID_STEP = 194;
+
+  function openApps(column) {
     renderApps();
     st.zone = Z.APPS;
-    st.grid = 0;
+    st.grid = typeof column === 'number' ? Math.max(0, Math.min(others.length - 1, column)) : 0;
     setClass($('apps'), 'open', true);
     fitLogos($('apps'));
     updateFocus();
@@ -1822,7 +1831,7 @@
     switch (st.zone) {
       case Z.SHELF:
         if (dx) st.shelf = Math.max(0, Math.min(shelf.length - 1, st.shelf + dx));
-        else if (dy > 0) { openDrawer(); return; }
+        else if (dy > 0) { if (others.length) openApps(st.shelf - shelfFirst); return; }   // Rob OS: the app drawer below the dock
         else if (dy < 0) {
           if (cards.length) { st.zone = Z.CARDS; st.card = nearest(cardNodes, centerX(tiles[st.shelf])); }
           else { st.zone = Z.TOP; st.top = Data.hasKey() ? st.tab : 3; }
@@ -1847,8 +1856,10 @@
         else if (dy < 0) { closeDrawer(); return; }
         break;
       case Z.APPS:
-        var g = st.grid + dx + dy * 5;
-        if (g >= 0 && g < others.length && (dx === 0 || Math.floor(g / 5) === Math.floor(st.grid / 5))) st.grid = g;
+        var g = st.grid + dx + dy * GRID_COLS;
+        if (dy < 0 && st.grid < GRID_COLS) { closeSheets(); return; }   // Rob OS: Up from the first row goes back to the dock
+        if (dy > 0 && g >= others.length && Math.floor(st.grid / GRID_COLS) < Math.floor((others.length - 1) / GRID_COLS)) g = others.length - 1;
+        if (g >= 0 && g < others.length && (dx === 0 || Math.floor(g / GRID_COLS) === Math.floor(st.grid / GRID_COLS))) st.grid = g;
         break;
       case Z.SETTINGS:
         if (dy) { st.row = Math.max(0, Math.min(rowsNow.length - 1, st.row + dy)); traktStays(); }   // off the row: no sign-out pending

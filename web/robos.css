@@ -112,3 +112,83 @@
 /* #tiles scrolls with its own transform, so it only fades in */
 .rb-pre #tiles { -webkit-transform: none; transform: none; }
 .rb-in #tiles { -webkit-transition: opacity 0.5s 0.18s; transition: opacity 0.5s 0.18s; }
+
+/* MARK: - Rob OS's home: pills at the top left, the time in a pill at the top right, the weather at the left */
+
+#buttons .round {
+  top: 48px; width: auto; height: 62px; border-radius: 31px; padding: 0 26px 0 62px; white-space: nowrap;
+  -webkit-transition: -webkit-transform 0.3s cubic-bezier(0.34, 1.32, 0.64, 1), background-color 0.15s, box-shadow 0.3s;
+  transition: transform 0.3s cubic-bezier(0.34, 1.32, 0.64, 1), background-color 0.15s, box-shadow 0.3s;
+}
+#buttons .round .sym { left: 24px; top: 17px; width: 28px; height: 28px; }
+#buttons .round .tip {
+  position: static; display: inline-block; width: auto; margin: 0; opacity: 1;
+  font-size: 25px; font-weight: 500; line-height: 62px; text-align: left; color: inherit;
+}
+#buttons .round.focus { -webkit-transform: scale(1.06); transform: scale(1.06); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4); }
+.night #buttons .round.focus .tip { color: #1D1D1F; }
+
+#smallclock, .small-clock #smallclock {
+  display: block; right: 84px; top: 48px; height: 62px; padding: 0 28px; border-radius: 31px;
+  font-size: 27px; font-weight: 500; line-height: 62px; color: #F5F5F7;
+  background: -webkit-linear-gradient(top, rgba(60, 64, 74, 0.62), rgba(36, 38, 46, 0.62));
+  background: linear-gradient(rgba(60, 64, 74, 0.62), rgba(36, 38, 46, 0.62));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25), inset 0 1.5px 0 rgba(255, 255, 255, 0.22);
+}
+#quotes { display: none; }
+
+/* The big clock gives its place to the weather, as on Rob OS (the time is in its pill) */
+.no-picks #clock { display: none; }
+#rb-weather { position: absolute; left: 84px; top: 236px; color: #F5F5F7; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45); display: none; white-space: nowrap; }
+.no-picks #rb-weather.on { display: block; }
+#rb-weather .city { font-size: 31px; font-weight: 500; }
+#rb-weather .sym { width: 118px; height: 118px; margin: 26px 34px 0 4px; vertical-align: top; color: #FFD25A; }
+#rb-weather .main { display: inline-block; vertical-align: top; }
+#rb-weather .temp { font-size: 112px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.12; margin-top: 4px; }
+#rb-weather .cond { font-size: 30px; font-weight: 400; color: rgba(245, 245, 247, 0.85); }
+
+/* MARK: - All Apps: the drawer below the dock, over the wallpaper; the dock rises to the top */
+
+#apps { background: none; -webkit-transform: translateY(260px); transform: translateY(260px); }
+#apps.open { -webkit-transform: none; transform: none; }
+#apps h2, #apps .cell .label { display: none; }
+.cell { width: 270px; height: 152px; }
+.cell .face { width: 270px; height: 152px; border-radius: 24px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28); }
+#home { -webkit-transition: -webkit-transform 0.45s cubic-bezier(0.32, 0.72, 0.2, 1), opacity 0.28s; transition: transform 0.45s cubic-bezier(0.32, 0.72, 0.2, 1), opacity 0.28s; }
+.apps-open #top { opacity: 0; }
+.apps-open #sky .lift { opacity: 0.25; }
+
+/* MARK: - Settings and the other sheets, as Rob OS's Settings: over the wallpaper, the page's name as a bright pill
+   at the left (where Rob OS lists its sections), the rows as glass pills at the right. */
+
+.sheet { background: rgba(0, 0, 0, 0.3); }
+#apps.sheet { background: none; }
+.rb-sheet #platter, .rb-sheet #tiles, .rb-sheet #rb-tiles, .rb-sheet #rb-weather, .rb-sheet #cards, .rb-sheet #clock, .rb-sheet #title, .rb-sheet #tabs { opacity: 0; }
+#platter, #tiles, #rb-tiles, #rb-weather { -webkit-transition: opacity 0.25s; transition: opacity 0.25s; }
+
+#settings .box, #shelfedit .box, #langpick .box, #citypick .box, #keypick .box, #about .box {
+  left: 160px; top: 165px; width: 1600px; padding: 0; border-radius: 0; background: none; box-shadow: none;
+}
+.box .title {
+  position: absolute; left: 0; top: 0; width: 402px; height: 72px; box-sizing: border-box; padding: 0 24px;
+  border-radius: 36px; background: rgba(232, 236, 244, 0.94); color: #1D1D1F;
+  font-size: 25px; font-weight: 500; line-height: 72px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+}
+.box .title .sym { width: 26px; height: 26px; vertical-align: -5px; margin-right: 14px; color: #1D1D1F; }
+.box .list, .box .hint, .box > div:not(.title):not(.list) { margin-left: 480px; }
+.box .row {
+  height: 70px; margin-bottom: 8px; border-radius: 35px; padding: 0 26px;
+  font-size: 25px; font-weight: 500; line-height: 70px; color: #F5F5F7;
+  background: -webkit-linear-gradient(top, rgba(70, 76, 88, 0.55), rgba(44, 48, 58, 0.55));
+  background: linear-gradient(rgba(70, 76, 88, 0.55), rgba(44, 48, 58, 0.55));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  -webkit-transition: background-color 0.15s, color 0.15s; transition: background-color 0.15s, color 0.15s;
+}
+.box .row .value { right: 26px; font-size: 23px; color: rgba(245, 245, 247, 0.72); }
+.box .row .value .chev { color: rgba(245, 245, 247, 0.45); }
+.box .row.focus { background: rgba(232, 236, 244, 0.94); color: #1D1D1F; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28); }
+.box .row.focus .value, .box .row.focus .value .chev { color: rgba(29, 29, 31, 0.7); }
+.box .row.dim { color: rgba(245, 245, 247, 0.4); }
+.box .row.focus.dim { color: rgba(29, 29, 31, 0.45); }
+.box .hint { padding: 14px 26px 0; font-size: 21px; }

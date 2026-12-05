@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import translate  # noqa: E402  (the catalogues and the keys the web app uses)
 
 GENERIC = {'tmdbKey': '', 'tmdbRegion': '', 'latitude': '', 'longitude': '', 'city': '', 'language': 'auto',
-           'currency': '', 'temperature': 'auto', 'theme': 'dark', 'showCrypto': True, 'hideAnimation': False, 'kidsPicks': False, 'hideApps': [],
+           'currency': '', 'temperature': 'auto', 'theme': 'dark', 'showCrypto': False, 'hideAnimation': False, 'kidsPicks': False, 'hideApps': [],
            'shelfApps': [], 'drawerFirst': False, 'smartHub': False, 'openPicksIn': 'apps', 'clockFormat': 'auto'}
 
 
@@ -61,7 +61,7 @@ def read_config(path):
         'currency': values.get('currency', 'USD') or 'USD',
         'temperature': values.get('temperature', 'auto') or 'auto',
         'theme': values.get('theme', 'dark') or 'dark',
-        'showCrypto': values.get('show_crypto', 'true').lower() != 'false',
+        'showCrypto': values.get('show_crypto', 'false').lower() == 'true',   # Rob OS: off unless asked for
         'hideAnimation': values.get('hide_animation', 'false').lower() == 'true',
         # Picks only rated L or 10 in Brazil, without horror, thriller or crime. Not in Home Settings: kids can't undo it.
         'kidsPicks': values.get('kids_picks', 'false').lower() == 'true',
