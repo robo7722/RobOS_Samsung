@@ -15,7 +15,7 @@ import translate  # noqa: E402  (the catalogues and the keys the web app uses)
 
 GENERIC = {'tmdbKey': '', 'tmdbRegion': '', 'latitude': '', 'longitude': '', 'city': '', 'language': 'de',
            'currency': '', 'temperature': 'auto', 'theme': 'dark', 'showCrypto': False, 'hideAnimation': False, 'kidsPicks': False, 'hideApps': [],
-           'shelfApps': [], 'drawerFirst': False, 'smartHub': False, 'openPicksIn': 'apps', 'clockFormat': 'auto'}
+           'shelfApps': [], 'drawerFirst': False, 'homeButton': True, 'smartHub': False, 'openPicksIn': 'apps', 'clockFormat': 'auto'}
 
 
 def config_from_args(args):
