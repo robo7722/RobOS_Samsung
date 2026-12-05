@@ -445,7 +445,7 @@
     list = $('cards').children;
     for (i = 0; i < list.length; i++) setClass(list[i], 'focus', st.zone === Z.CARDS && st.card === i);
     list = $('tiles').children;
-    for (i = 0; i < list.length; i++) setClass(list[i], 'focus', st.zone === Z.SHELF && st.shelf === i);
+    for (i = 0; i < list.length; i++) { setClass(list[i], 'focus', st.zone === Z.SHELF && st.shelf === i); setClass(list[i], 'moving', moving === i); }
     revealShelf();
     list = document.querySelectorAll('#drawer .key');
     for (i = 0; i < list.length; i++) setClass(list[i], 'focus', st.zone === Z.DRAWER && st.drawer === i);
@@ -511,21 +511,30 @@
       var t = el('button', 'tab', tabs, names[i]);
       hover(t, Z.TOP, i);
     }
+    // Rob OS: the inputs as pills at the top left (Live TV, then the HDMI ports with a cable in), each opening its
+    // input; the time at the top right, which opens a small menu with Settings and the TV's own settings.
     var buttons = $('buttons');
     buttons.innerHTML = '';
-    var own = boxKey() !== 'live';
-    var defs = [[own ? 'tv' : 'live_tv', own ? boxLabel() : tr('light|Live TV')], ['hdmi', tr('HDMI Inputs')], ['settings', tr('light|Settings')]];
-    for (var b = 0; b < 3; b++) {
-      var r = el('button', 'round' + (b === 2 ? ' last' : ''), buttons);
-      sym(defs[b][0], r);
-      el('div', 'tip', r, defs[b][1]);
-      hover(r, Z.TOP, 3 + b);
+    topRuns = [];
+    var shown = orderedInputs();
+    for (var b = 0; b < shown.length; b++) {
+      var x = shown[b];
+      if (x.key !== 'live' && !x.connected) continue;
+      var r = el('button', 'round input', buttons);
+      sym(x.symbol, r);
+      el('div', 'tip', r, x.label || tr('light|Live TV'));
+      hover(r, Z.TOP, 3 + topRuns.length);
+      topRuns.push(launcher(x.id, x.label || tr('Live TV')));
     }
+    var c = el('button', 'round last rb-clock', buttons);
+    el('div', 'tip', c, $('smallclock').textContent);
+    hover(c, Z.TOP, 3 + topRuns.length);
+    topRuns.push(function () { if (window.RobOS) RobOS.menu(c, [[tr('light|Settings'), openSettings], TV.canOpenSettings ? [tr('TV Settings'), tvSettings] : null]); });
     buttonsRoom = -1;
     placeButtons();
   }
 
-  var buttonsRoom = -1;
+  var buttonsRoom = -1, topRuns = [];
 
   /**
    * The buttons sit at the end edge of the screen: the right, or the left when mirrored. Home Settings > Small clock
@@ -537,8 +546,12 @@
     var room = on ? clock.offsetWidth + 16 : 0, list = $('buttons').children;
     if (room === buttonsRoom) return;
     buttonsRoom = room;
-    // Rob OS: pills with their names at the top left, one after another.
-    for (var b = 0, x = 84; b < list.length; b++) { startAt(list[b], x); x += list[b].offsetWidth + 14; }
+    // Rob OS: pills with their names at the top left, one after another; the time at the top right.
+    for (var b = 0, x = 84; b < list.length; b++) {
+      if (hasClass(list[b], 'rb-clock')) { endAt(list[b], 84); continue; }
+      startAt(list[b], x);
+      x += list[b].offsetWidth + 14;
+    }
   }
 
   function renderQuotes() {
@@ -678,6 +691,8 @@
     c.firstChild.textContent = formatDate('format|h:mm', d.getTime());
     c.lastChild.textContent = formatDate('format|EEEE, MMMM d', d.getTime());
     $('smallclock').textContent = c.firstChild.textContent;
+    var pill = document.querySelector('#buttons .rb-clock .tip');   // Rob OS: the time's pill
+    if (pill && pill.textContent !== c.firstChild.textContent) { pill.textContent = c.firstChild.textContent; buttonsRoom = -1; placeButtons(); }
     placeButtons();   // 9:59 to 10:00: the small clock got wider
   }
 
@@ -1146,7 +1161,7 @@
     for (var k in CAT_OF) if (CAT_OF.hasOwnProperty(k)) byLabel[tr(k)] = CAT_OF[k];
     for (var i = 0; i < all.length; i++) {
       if (byLabel.hasOwnProperty(all[i].label)) cat = byLabel[all[i].label];
-      if (cat === st.cat) out.push(all[i]);
+      if (cat === st.cat && all[i].label !== tr('Small clock')) out.push(all[i]);   // Rob OS: the time is always in its pill
     }
     return out;
   }
@@ -1823,12 +1838,11 @@
   }
 
   function activate() {
+    if (moving >= 0) { moving = -1; updateFocus(); return; }   // Rob OS: puts the moved card down
     switch (st.zone) {
       case Z.TOP:
         if (st.top < 3) return;
-        if (st.top === 3) { var box2 = boxTV(); if (box2) launcher(box2.id, boxLabel())(); }
-        else if (st.top === 4) { st.zone = Z.SHELF; openDrawer(); st.drawer = firstPort(); updateFocus(); }
-        else openSettings();
+        if (topRuns[st.top - 3]) topRuns[st.top - 3]();   // Rob OS: an input, or the time's menu
         return;
       case Z.CARDS:
         openTarget(cards[st.card], pickTarget(cards[st.card]));
@@ -1885,6 +1899,7 @@
     if (rtl && (st.zone === Z.SHELF || st.zone === Z.CARDS || st.zone === Z.TOP || st.zone === Z.DRAWER || st.zone === Z.APPS || st.zone === Z.EDIT)) dx = -dx;
     switch (st.zone) {
       case Z.SHELF:
+        if (moving >= 0) { if (dx) moveCard(dx); return; }   // Rob OS: carrying a dock card
         if (dx) st.shelf = Math.max(0, Math.min(shelf.length - 1, st.shelf + dx));
         else if (dy > 0) { if (others.length) openApps(st.shelf - shelfFirst); return; }   // Rob OS: the app drawer below the dock
         else if (dy < 0) {
@@ -1899,7 +1914,7 @@
         break;
       case Z.TOP:
         if (dx) {
-          st.top = Math.max(Data.hasKey() ? 0 : 3, Math.min(5, st.top + dx));   // without the picks the tabs can't hold focus
+          st.top = Math.max(Data.hasKey() ? 0 : 3, Math.min(2 + topRuns.length, st.top + dx));   // without the picks the tabs can't hold focus
           if (st.top < 3) selectTab(st.top);   // as on Apple TV: focusing a tab selects it
         } else if (dy > 0) {
           if (cards.length) { st.zone = Z.CARDS; st.card = Math.min(cards.length - 1, st.top < 3 ? 0 : cards.length - 1); }
@@ -1920,6 +1935,7 @@
         if (st.side === 'cats') {
           if (dy) { var nc = Math.max(0, Math.min(CATS.length - 1, st.cat + dy)); if (nc !== st.cat) { st.cat = nc; st.row = 0; renderSettings(); return; } }
           else if ((rtl ? -dx : dx) > 0 && rowsNow.length) { st.side = 'rows'; st.row = 0; }
+          else if (dx) { closeSheets(); return; }   // Rob OS: Left from the sections goes back Home
           break;
         }
         if (dy) { st.row = Math.max(0, Math.min(rowsNow.length - 1, st.row + dy)); traktStays(); }   // off the row: no sign-out pending
@@ -1949,6 +1965,7 @@
   }
 
   function back() {
+    if (moving >= 0) { moving = -1; updateFocus(); return; }
     if (st.zone === Z.EDIT) {
       setClass($('shelfedit'), 'open', false);
       openSettings();
@@ -1962,6 +1979,7 @@
     if (st.zone === Z.KEY) { if (keyAsking) askRemoveKey(false); else closeKey(); return; }
     if (st.zone === Z.ABOUT) { closeAbout(); return; }
     if (st.zone === Z.SETTINGS && st.side === 'rows') { st.side = 'cats'; traktStays(); updateFocus(); return; }   // Rob OS: back to the sections first
+    if (st.zone === Z.APPS) { closeSheets(); st.shelf = 0; shelfFirst = 0; placeTiles(); updateFocus(); return; }   // Rob OS: the drawer closes on the first favourite
     if (sheetOpen()) { closeSheets(); return; }
     if (st.zone === Z.DRAWER) { closeDrawer(); return; }
     if (st.zone !== Z.SHELF && shelf.length) { st.zone = Z.SHELF; updateFocus(); return; }
@@ -2157,11 +2175,84 @@
     else if (k === TV.keys.right) move(1, 0);
     else if (k === TV.keys.up) move(0, -1);
     else if (k === TV.keys.down) move(0, 1);
-    else if (k === TV.keys.ok) activate();
+    else if (k === TV.keys.ok) okDown(e);
     else if (k === TV.keys.back || k === 27 || k === 8) back();
     else return;
     e.preventDefault();
   });
+
+  // MARK: - Rob OS: hold OK on a dock card or a drawer app for its menu; a short press opens the app as before
+
+  var okTimer = 0, okHeld = false, okWaiting = false, HOLD_MS = 550;
+
+  function holdable() { return (st.zone === Z.SHELF && shelf[st.shelf] && moving < 0) || (st.zone === Z.APPS && others[st.grid]); }
+
+  function okDown(e) {
+    if (e.repeat || okWaiting) return;   // held: the timer decides
+    if (!holdable()) { activate(); return; }
+    okWaiting = true;
+    okHeld = false;
+    clearTimeout(okTimer);
+    okTimer = setTimeout(function () { okHeld = true; okWaiting = false; appMenu(); }, HOLD_MS);
+  }
+
+  document.addEventListener('keyup', function (e) {
+    if (e.keyCode !== TV.keys.ok || !okWaiting) return;
+    clearTimeout(okTimer);
+    okWaiting = false;
+    if (!okHeld) activate();
+  });
+
+  /** Rob OS's own words, German or English (the catalogues don't have them). */
+  function rb(en, de) { return /^de/.test(I18N.lang) ? de : en; }
+
+  var moving = -1;   // the dock card being moved with ← →, or -1
+
+  function appMenu() {
+    if (!window.RobOS) return;
+    var anchorNode, items;
+    if (st.zone === Z.SHELF) {
+      var app = shelf[st.shelf], at = st.shelf;
+      anchorNode = $('tiles').children[at];
+      items = [[rb('Open', 'Öffnen'), launcher(app.id, app.title)],
+        [rb('Move', 'Verschieben'), function () { moving = at; updateFocus(); }],
+        [rb('Remove from Dock', 'Aus dem Dock entfernen'), function () { dockSet(app, false); }]];
+    } else {
+      var other = others[st.grid];
+      anchorNode = document.querySelectorAll('#apps .cell')[st.grid];
+      items = [[rb('Open', 'Öffnen'), launcher(other.id, other.title)],
+        [rb('Add to Dock', 'Zum Dock hinzufügen'), function () { dockSet(other, true); }]];
+    }
+    RobOS.menu(anchorNode, items, true);
+  }
+
+  /** Puts an app in the dock (at its end) or takes it out, as Home Settings > Shelf does. */
+  function dockSet(app, on) {
+    var ids = shelf.map(function (a) { return a.id; }), at = ids.indexOf(app.id);
+    if (on && at < 0) ids.push(app.id);
+    if (!on && at >= 0) ids.splice(at, 1);
+    Prefs.set('shelf', ids);
+    pickShelf();
+    renderShelf();
+    if (st.zone === Z.APPS) { renderApps(); st.grid = Math.max(0, Math.min(others.length - 1, st.grid)); fitLogos($('apps')); if (!others.length) closeSheets(); }
+    else st.shelf = Math.max(0, Math.min(shelf.length - 1, st.shelf));
+    updateFocus();
+  }
+
+  /** Moving a dock card: ← → carry it, OK or Back puts it down. */
+  function moveCard(dx) {
+    var ids = shelf.map(function (a) { return a.id; }), to = Math.max(0, Math.min(ids.length - 1, moving + dx));
+    if (to === moving) return false;
+    var id = ids.splice(moving, 1)[0];
+    ids.splice(to, 0, id);
+    Prefs.set('shelf', ids);
+    pickShelf();
+    renderShelf();
+    moving = st.shelf = to;
+    revealShelf();
+    updateFocus();
+    return true;
+  }
   document.addEventListener('mousemove', function () { poke(); });
 
   /**
@@ -2208,6 +2299,7 @@
       pickShelf();
       TV.inputs(function (list2) {
         inputs = list2;
+        renderTop();   // Rob OS: the inputs' pills
         if (done) done();
       });
     });

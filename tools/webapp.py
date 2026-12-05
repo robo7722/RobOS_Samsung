@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import translate  # noqa: E402  (the catalogues and the keys the web app uses)
 
-GENERIC = {'tmdbKey': '', 'tmdbRegion': '', 'latitude': '', 'longitude': '', 'city': '', 'language': 'auto',
+GENERIC = {'tmdbKey': '', 'tmdbRegion': '', 'latitude': '', 'longitude': '', 'city': '', 'language': 'de',
            'currency': '', 'temperature': 'auto', 'theme': 'dark', 'showCrypto': False, 'hideAnimation': False, 'kidsPicks': False, 'hideApps': [],
            'shelfApps': [], 'drawerFirst': False, 'smartHub': False, 'openPicksIn': 'apps', 'clockFormat': 'auto'}
 
@@ -57,7 +57,7 @@ def read_config(path):
         'latitude': number('latitude', '40.7128'),
         'longitude': number('longitude', '-74.0060'),
         'city': values.get('city', ''),
-        'language': values.get('language', 'auto') or 'auto',
+        'language': values.get('language', 'de') or 'de',   # Rob OS: German unless set otherwise
         'currency': values.get('currency', 'USD') or 'USD',
         'temperature': values.get('temperature', 'auto') or 'auto',
         'theme': values.get('theme', 'dark') or 'dark',

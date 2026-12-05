@@ -184,7 +184,7 @@
     var AC = window.AudioContext || window.webkitAudioContext;
     if (AC) audio = new AC();
   } catch (e) { audio = null; }
-  var names = ['focus', 'select', 'back', 'bump', 'robos-boot'];
+  var names = ['focus', 'select', 'back', 'bump', 'glide', 'robos-boot'];
   for (var n = 0; n < names.length; n++) loadSound(names[n]);
 
   /** What has the focus now, to tell a move from a bump at the end of a row. */
@@ -202,7 +202,7 @@
   var BACK = {8: 1, 27: 1, 461: 1, 10009: 1};
   document.addEventListener('keydown', function (e) {
     var k = e.keyCode;
-    if (booting) return;
+    if (booting || menu) return;
     if (k >= 37 && k <= 40) {
       var before = focusKey(), drawer = document.body.className;
       setTimeout(function () {
@@ -321,6 +321,112 @@
   }
   setInterval(weather, 20000);
 
+  // MARK: - The time's menu (Rob OS: it drops from the clock, Control Center style)
+
+  var menu = null, menuItems = [], menuAt = 0;
+
+  function closeMenu() {
+    if (!menu) return;
+    var m = menu;
+    menu = null;
+    m.className = 'rb-menu';
+    setTimeout(function () { if (m.parentNode) m.parentNode.removeChild(m); }, 260);
+  }
+
+  function menuFocus() {
+    for (var i = 0; i < menu.lastChild.children.length; i++) menu.lastChild.children[i].className = 'item' + (i === menuAt ? ' focus' : '');
+  }
+
+  function openMenu(anchor, items, above) {
+    closeMenu();
+    menuItems = [];
+    for (var i = 0; i < items.length; i++) if (items[i]) menuItems.push(items[i]);
+    menu = document.createElement('div');
+    menu.className = 'rb-menu';
+    var edgeDiv = document.createElement('div');
+    edgeDiv.className = 'rb-edge';
+    menu.appendChild(edgeDiv);
+    var list = document.createElement('div');
+    menu.appendChild(list);
+    menuItems.forEach(function (it, k) {
+      var row = document.createElement('div');
+      row.className = 'item';
+      row.textContent = it[0];
+      row.onmouseover = function () { menuAt = k; menuFocus(); };
+      row.onclick = function () { closeMenu(); it[1](); };
+      list.appendChild(row);
+    });
+    menuAt = 0;
+    menuFocus();
+    var stage = $('stage');
+    stage.appendChild(menu);
+    // The anchor's place on the 1920 x 1080 stage, whatever moved or scaled it.
+    var sr = stage.getBoundingClientRect(), ar = anchor.getBoundingClientRect(), k = sr.width / 1920 || 1;
+    var left = (ar.left - sr.left) / k, top = (ar.top - sr.top) / k, w = ar.width / k, h = ar.height / k;
+    if (above) {
+      menu.style.left = Math.max(40, Math.min(1880 - 380, left)) + 'px';
+      menu.style.top = Math.max(40, top - menu.offsetHeight - 18) + 'px';
+      menu.style.webkitTransformOrigin = menu.style.transformOrigin = '10% 100%';
+    } else {
+      menu.style.right = Math.max(40, 1920 - left - w) + 'px';
+      menu.style.top = (top + h + 14) + 'px';
+    }
+    setTimeout(function () { if (menu) menu.className = 'rb-menu on'; }, 20);
+  }
+
+  // While the menu is open it takes the remote's keys.
+  document.addEventListener('keydown', function (e) {
+    if (!menu) return;
+    var k = e.keyCode;
+    e.stopPropagation();
+    e.preventDefault();
+    if (k === 38 || k === 40) {
+      var n = Math.max(0, Math.min(menuItems.length - 1, menuAt + (k === 40 ? 1 : -1)));
+      play(n === menuAt ? 'bump' : 'focus');
+      menuAt = n;
+      menuFocus();
+    } else if (k === 13) {
+      play('select');
+      var run = menuItems[menuAt][1];
+      closeMenu();
+      run();
+    } else if (BACK[k] || k === 37 || k === 39) {
+      play('back');
+      closeMenu();
+    }
+  }, true);
+
+  // MARK: - Rows and cards flow in (Rob OS: Settings pages and sections, and the app drawer, from top to bottom)
+
+  var flowKey = '';
+
+  function flow(nodes, step) {
+    if (reduced) return;
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      n.style.webkitAnimationDelay = n.style.animationDelay = Math.min(i * step, 360) + 'ms';
+      n.className = n.className.replace(/ rb-flow/g, '') + ' rb-flow';
+    }
+  }
+
+  function flows() {
+    var settings = $('settings'), apps = $('apps');
+    var cat = document.querySelector('#settings .cat.on');
+    var cats = document.querySelectorAll('#settings .cat'), ci = -1;
+    for (var i = 0; i < cats.length; i++) if (cats[i] === cat) ci = i;
+    var key = (settings && settings.className.indexOf('open') >= 0 ? 's' + ci : '') + '|' + (apps && apps.className.indexOf('open') >= 0 ? 'a' : '');
+    if (key === flowKey) return;
+    var before = flowKey;
+    flowKey = key;
+    var sNow = key.split('|')[0], sThen = before.split('|')[0];
+    if (sNow && sNow !== sThen) {
+      if (!sThen) flow(cats, 40);
+      else play('glide');   // a faint shimmer under the section change
+      flow(document.querySelectorAll('#settings .row'), 38);
+    }
+    if (key.split('|')[1] && !before.split('|')[1]) flow(document.querySelectorAll('#apps .cell'), 26);
+  }
+
   // MARK: - Start
 
   function start() {
@@ -343,12 +449,14 @@
       edges();
       follow();
       weather();
+      flows();
       // A settings page covers the home screen's dock, as Rob OS's Settings do (its pills and time stay).
       var sheet = !!document.querySelector('.sheet.open:not(#apps)'), b = document.body, has = (' ' + b.className + ' ').indexOf(' rb-sheet ') >= 0;
       if (sheet && !has) b.className += ' rb-sheet';
       else if (!sheet && has) b.className = (' ' + b.className + ' ').replace(' rb-sheet ', ' ').replace(/^\s+|\s+$/g, '');
     },
-    play: play
+    play: play,
+    menu: openMenu
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
