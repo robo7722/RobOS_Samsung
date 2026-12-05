@@ -453,7 +453,7 @@
     list = document.querySelectorAll('#apps .cell');
     for (i = 0; i < list.length; i++) { setClass(list[i], 'focus', st.zone === Z.APPS && st.grid === i); setClass(list[i], 'moving', gridMoving === i); }
     // Rob OS: the dock and the drawer scroll together, as one page, once the focus is past the third row.
-    var rows = Math.max(1, Math.ceil(others.length / GRID_COLS)), r = Math.floor(st.grid / GRID_COLS), first = Math.max(0, Math.min(rows - 4, r - 2));
+    var rows = Math.max(1, Math.ceil(others.length / GRID_COLS)), r = Math.floor(st.grid / GRID_COLS), first = Math.max(0, Math.min(rows - 3, r - 1));
     if (st.zone !== Z.APPS) first = 0;
     $('apps').lastChild.style.webkitTransform = $('apps').lastChild.style.transform = 'translateY(' + (-first * GRID_STEP) + 'px)';
     var page = st.zone === Z.APPS ? 'translateY(' + (-678 - first * GRID_STEP) + 'px)' : '';
@@ -937,10 +937,15 @@
 
   // MARK: - All Apps
 
+  var appsBuilt = '';   // Rob OS: the All Apps grid is kept in memory; it rebuilds only when the apps change
+
   function renderApps() {
     var sheet = $('apps');
     sheet.firstChild.textContent = tr('All Apps');
     var grid = sheet.lastChild;
+    var sig = others.map(function (a) { return a.id; }).join(',') + '|' + I18N.lang;
+    if (sig === appsBuilt && grid.children.length === others.length) return;   // same apps: keep the loaded icons
+    appsBuilt = sig;
     grid.innerHTML = '';
     for (var i = 0; i < others.length; i++) {
       var r = Math.floor(i / GRID_COLS), c = i % GRID_COLS, cell = el('div', 'cell', grid);
@@ -1162,6 +1167,8 @@
   // Free My TV's picks rows: Rob OS has no picks, so they and the services and Trakt rows under them stay out.
   var PICK_ROWS = ['Picks per tab', 'Cartoons and anime', 'TMDB key', 'Picks without a key', 'Watchmode key', 'Posters with ratings',
     'RPDB key', 'Picks from', 'Open picks in', 'Watch from the screensaver', 'Background blur'];
+  // Rob OS has no crypto widget: the Quotes row and its coins are taken out.
+  var CRYPTO_ROWS = ['Quotes widget', 'Bitcoin', 'Ethereum', 'Solana', 'Dollar'];
 
   /** The rows of the section st.cat shows. */
   function catRows() {
@@ -1175,7 +1182,8 @@
     for (var k in CAT_OF) if (CAT_OF.hasOwnProperty(k)) byLabel[tr(k)] = CAT_OF[k];
     for (var i = 0; i < all.length; i++) {
       if (byLabel.hasOwnProperty(all[i].label)) cat = byLabel[all[i].label];
-      if (cat === st.cat && !picksRow[all[i].label] && all[i].label !== tr('Small clock')) out.push(all[i]);   // Rob OS: the time is always in its pill
+      var lbl = all[i].label, crypto = CRYPTO_ROWS.indexOf(lbl) >= 0 || CRYPTO_ROWS.map(tr).indexOf(lbl) >= 0;
+      if (cat === st.cat && !picksRow[lbl] && !crypto && lbl !== tr('Small clock')) out.push(all[i]);   // Rob OS: no picks, no crypto; the time is always in its pill
     }
     for (var s = 0; s < out.length; s++) if (out[s].label === tr('Shelf')) out[s].label = 'Dock';   // Rob OS calls it the dock
     if (window.RobOS) out = st.cat === 2 ? RobOS.rows(st.cat).concat(out) : out.concat(RobOS.rows(st.cat));   // Background: the wallpaper first

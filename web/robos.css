@@ -55,7 +55,7 @@
 }
 .cell.focus .face { -webkit-transform: translateY(-8px) scale(1.05); transform: translateY(-8px) scale(1.05); box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55); }
 /* Buttons and tabs: a bright, almost white face with dark text, as Rob OS's buttons */
-.night .round.focus { background: #F5F5F7; color: #1D1D1F; }
+.night .round.focus, .round.focus { background: #F5F5F7 !important; color: #1D1D1F !important; }
 
 #rb-tiles {
   position: absolute; left: 0; top: 0;
@@ -126,7 +126,10 @@
   font-size: 25px; font-weight: 500; line-height: 62px; text-align: left; color: inherit;
 }
 #buttons .round.focus { -webkit-transform: scale(1.06); transform: scale(1.06); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4); }
-.night #buttons .round.focus .tip { color: #1D1D1F; }
+/* A focused pill is always the bright face with dark text, together: never dark text on dark glass */
+#buttons .round.focus, .night #buttons .round.focus { background: #F5F5F7 !important; color: #1D1D1F !important; }
+#buttons .round.focus .tip, .night #buttons .round.focus .tip { color: #1D1D1F !important; }
+#buttons .round.focus .sym { background-color: #1D1D1F !important; }
 
 #smallclock, .small-clock #smallclock { display: none !important; }
 #buttons .rb-clock {
@@ -289,3 +292,14 @@
 
 /* Rob OS has no picks: Free My TV's title, tabs and pick cards never show */
 #title, #tabs, #cards { display: none !important; }
+
+/* Weak TVs (lite/flat): drop the heavy shadows and the lens so the whole system stays smooth */
+.lite .tile, .flat .tile, .lite .cell .face, .flat .cell .face, .lite .key, .flat .key,
+.lite #buttons .round, .flat #buttons .round, .lite #platter, .flat #platter, .lite .rb-page .pic .face, .flat .rb-page .pic .face { box-shadow: none !important; }
+.lite .tile.focus, .flat .tile.focus, .lite .cell.focus .face, .flat .cell.focus .face, .lite .key.focus, .flat .key.focus,
+.lite #buttons .round.focus, .flat #buttons .round.focus { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5) !important; }
+.lite .rb-lens, .flat .rb-lens { box-shadow: none !important; background: rgba(150, 150, 160, 0.22) !important; }
+.lite .rb-ring, .flat .rb-ring { box-shadow: none !important; }
+.lite .rb-focus, .flat .rb-focus { -webkit-transition: none !important; transition: none !important; }
+.lite #rb-wall, .flat #rb-wall { -webkit-transition: none !important; transition: none !important; }
+.lite .rb-flow, .flat .rb-flow { -webkit-animation: none !important; animation: none !important; }

@@ -9,7 +9,9 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.4.3';
+  var VERSION = '1.4.6';
+  // Weak TVs (Free My TV's lite/flat classes, set from deviceMemory in tv.js): snap the lens, no flowing-in.
+  var weak = /\b(lite|flat)\b/.test(document.documentElement.className || '');
   var GLIDE = 300, LIFT = 8, SCALE = 0.05;
 
   // MARK: - Rob OS's own settings, kept on the TV (localStorage)
@@ -124,7 +126,7 @@
     var from = !fresh && shown && (lens.className.indexOf(' on') >= 0 || now() < fadeUntil) ? shown : null;
     lens.className = 'rb-focus on';
     caf(anim);
-    if (!from || reduced || (from.x === to.x && from.y === to.y && from.w === to.w)) { shown = to; draw(to); return; }
+    if (!from || reduced || weak || (from.x === to.x && from.y === to.y && from.w === to.w)) { shown = to; draw(to); return; }
     var t0 = now();
     var step = function (t) {
       var p = Math.min(((t || now()) - t0) / GLIDE, 1);
@@ -474,11 +476,14 @@
   var flowKey = '';
 
   function flow(nodes, step) {
-    if (reduced) return;
+    // Element.animate() restarts cleanly each call and is what Rob OS's own entrance uses on the TV;
+    // a CSS class doesn't restart on persisting elements. Where WAAPI is missing, nothing animates (no harm).
+    if (reduced || weak || !Element.prototype.animate) return;
     for (var i = 0; i < nodes.length; i++) {
-      var n = nodes[i];
-      n.style.webkitAnimationDelay = n.style.animationDelay = Math.min(i * step, 360) + 'ms';
-      n.className = n.className.replace(/ rb-flow/g, '') + ' rb-flow';
+      try {
+        nodes[i].animate([{opacity: 0, transform: 'translateY(26px)'}, {opacity: 1, transform: 'none'}],
+          {duration: 460, delay: Math.min(i * step, 360), easing: 'cubic-bezier(.34,1.22,.64,1)', fill: 'backwards'});
+      } catch (e) {}
     }
   }
 
