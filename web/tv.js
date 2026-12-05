@@ -533,6 +533,15 @@ var TV = (function () {
   }
 
   /** Puts the TV on a source ("source:HDMI:2"), then brings the TV's viewer up to show it. */
+  var sourceUp = false;   // an HDMI input's video window is on screen over Rob OS
+
+  function closeSource(done) {
+    if (!sourceUp) { if (done) done(); return; }
+    sourceUp = false;
+    try { window.tizen.tvwindow.hide(function () { if (done) done(); }, function () { if (done) done(); }, 'MAIN'); }
+    catch (e) { if (done) done(); }
+  }
+
   function samsungSource(spec, done) {
     var parts = spec.split(':'), type = parts[1], number = +parts[2], tv = type === 'TV';
     function show(ok) {
@@ -554,11 +563,26 @@ var TV = (function () {
       for (var i = 0; sources && i < sources.length; i++) {
         if (sources[i].type === type && sources[i].number === number) source = sources[i];
       }
-      // The antenna: its channel tuned first, or the viewer goes back to whatever it played last (Samsung TV Plus too).
-      if (!source) { if (tv) tuneAntenna(function () { show(true); }); else show(false); return; }
+      // An HDMI input: setSource switches the plane, then tvwindow.show('MAIN') actually brings it on screen.
+      // (setSource alone, or launching the TV viewer, only showed live TV / TV Plus on a 2021 AU set.) Rob OS stays
+      // the foreground app behind the video, so a key brings it back (home.js closes the source window).
+      if (!tv) {
+        if (!source || !(window.tizen && window.tizen.tvwindow)) { if (done) done(false); return; }
+        try {
+          window.tizen.tvwindow.setSource(source, function () {
+            try {
+              window.tizen.tvwindow.show(function () { sourceUp = true; if (done) done(true); },
+                function () { if (done) done(false); }, null, 'MAIN');
+            } catch (e) { if (done) done(false); }
+          }, function () { if (done) done(false); });
+        } catch (e) { if (done) done(false); }
+        return;
+      }
+      // The antenna / Live TV: its channel tuned first, then Samsung's viewer.
+      if (!source) { tuneAntenna(function () { show(true); }); return; }
       try {
-        window.tizen.tvwindow.setSource(source, function () { if (tv) tuneAntenna(function () { show(true); }); else show(true); },
-          function () { if (tv) tuneAntenna(function () { show(true); }); else show(false); });
+        window.tizen.tvwindow.setSource(source, function () { tuneAntenna(function () { show(true); }); },
+          function () { tuneAntenna(function () { show(true); }); });
       } catch (e) {
         show(false);
       }
@@ -905,6 +929,10 @@ var TV = (function () {
 
     /** Samsung: keeps the antenna channel on screen, which Live TV goes back to. */
     noteChannel: noteChannel,
+    /** An HDMI input's video window is on screen over Rob OS. */
+    sourceUp: function () { return sourceUp; },
+    /** Close the HDMI input's window and return to Rob OS. */
+    closeSource: function (done) { closeSource(done); },
 
     /** Opens an app (or an input); done(ok). */
     launch: function (id, params, done) {

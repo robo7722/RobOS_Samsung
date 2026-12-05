@@ -2195,6 +2195,8 @@
 
   document.addEventListener('keydown', function (e) {
     var k = e.keyCode;
+    // An HDMI input is on screen over Rob OS: the first key closes it and returns home.
+    if (TV.sourceUp && TV.sourceUp()) { TV.closeSource(function () { reset(); }); e.preventDefault(); return; }
     if (poke(k === TV.keys.ok)) { e.preventDefault(); return; }   // the first press only wakes the screen (or OK watches)
     if (typing(k)) return;
     if (k === TV.keys.left) move(-1, 0);
@@ -2413,6 +2415,7 @@
     hideSaver();
     hideAmbient();
     if (document.hidden) return;
+    if (TV.sourceUp && TV.sourceUp()) TV.closeSource();   // Rob OS is back in front: close an HDMI input's window
     idleAt = Date.now();
     TV.noteChannel();   // back from the viewer: the antenna channel it played, for Live TV
     if (TV.name === 'tizen') { renderClock(); checkNight(); applyDim(); }   // what resting() left as it was
