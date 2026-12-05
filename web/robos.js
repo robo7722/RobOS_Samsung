@@ -1,0 +1,314 @@
+/*
+ * Rob OS on Samsung: what Rob OS (robo7722/lg-luma, Liquid Glass design) does beyond Free My TV's home screen.
+ *  - the focus lens and ring, flowing between cards like a drop of liquid (state.rs: liquid_glide, spring)
+ *  - Rob OS's UI sounds: focus, select, back, and a bump at the end of a row
+ *  - the Bing picture of the day behind everything (the bundled one until it comes, or without internet)
+ *  - the Rob OS boot animation and the page coming in from top to bottom
+ * No Retro TV design. Plain ES5, as the rest of web/ (older Chromium on TVs).
+ */
+(function () {
+  'use strict';
+
+  var GLIDE = 300, LIFT = 8, SCALE = 0.05;
+  var reduced = false;
+  try { reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+
+  function $(id) { return document.getElementById(id); }
+  function now() { return window.performance && performance.now ? performance.now() : Date.now(); }
+  var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (f) { return setTimeout(function () { f(now()); }, 16); };
+  var caf = window.cancelAnimationFrame || window.webkitCancelAnimationFrame || clearTimeout;
+
+  // MARK: - Liquid glide (state.rs)
+
+  function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+  /** Eases out, travels about 4 % past its target and settles back at 1. */
+  function spring(t) { var u = clamp(t) - 1, o = 1.15; return 1 + (o + 1) * u * u * u + o * u * u; }
+  function liquid(a, b, t) {
+    var lead = spring(t / 0.7), trail = spring((t - 0.18) / 0.82);
+    function axis(a0, a1, b0, b1) {
+      var s = b0 + b1 >= a0 + a1 ? trail : lead, e = b0 + b1 >= a0 + a1 ? lead : trail;
+      return [a0 + (b0 - a0) * s, a1 + (b1 - a1) * e];
+    }
+    var xs = axis(a.x, a.x + a.w, b.x, b.x + b.w), ys = axis(a.y, a.y + a.h, b.y, b.y + b.h);
+    var k = spring(t), pw = Math.max(a.w + (b.w - a.w) * k, 1), ph = Math.max(a.h + (b.h - a.h) * k, 1);
+    var sx = Math.max((xs[1] - xs[0]) / pw - 1, 0), sy = Math.max((ys[1] - ys[0]) / ph - 1, 0);
+    var ty = (ys[1] - ys[0]) * Math.min(sx * 0.25, 0.12) / 2, tx = (xs[1] - xs[0]) * Math.min(sy * 0.25, 0.12) / 2;
+    return {x: xs[0] + tx, y: ys[0] + ty, w: xs[1] - xs[0] - 2 * tx, h: ys[1] - ys[0] - 2 * ty, r: a.r + (b.r - a.r) * clamp(t)};
+  }
+
+  // MARK: - Lens and ring
+
+  // The cards with a lens: the shelf's apps, the drawer's keys and All Apps' cells. The lens lives in the card's own
+  // parent, so it scrolls with the row; its place comes from layout (offsetLeft…), never from a card mid-animation.
+  var lens = null, lensParent = null, shown = null, anim = 0, fadeUntil = 0;
+
+  function focused() {
+    var el = document.querySelector('#apps.open .cell.focus') || document.querySelector('.drawer-open #drawer .key.focus') ||
+      document.querySelector('#tiles .tile.focus');
+    if (!el || document.querySelector('.sheet.open:not(#apps)')) return null;
+    return el;
+  }
+
+  function edge(parent) {
+    var e = document.createElement('div');
+    e.className = 'rb-edge';
+    parent.appendChild(e);
+    return e;
+  }
+
+  function lensIn(parent) {
+    if (lens && lensParent === parent && lens.parentNode === parent) return;
+    if (lens && lens.parentNode) lens.parentNode.removeChild(lens);
+    lens = document.createElement('div');
+    lens.className = 'rb-focus';
+    var l = document.createElement('div'), r = document.createElement('div');
+    l.className = 'rb-lens';
+    r.className = 'rb-ring';
+    edge(r);
+    lens.appendChild(l);
+    lens.appendChild(r);
+    parent.insertBefore(lens, parent.firstChild);
+    lensParent = parent;
+    shown = null;
+  }
+
+  function shelfTwin(tiles) {
+    var twin = $('rb-tiles');
+    if (!twin) {
+      twin = document.createElement('div');
+      twin.id = 'rb-tiles';
+      tiles.parentNode.insertBefore(twin, tiles);
+    }
+    var tf = tiles.style.transform || tiles.style.webkitTransform || '';
+    twin.style.webkitTransform = twin.style.transform = tf;
+    return twin;
+  }
+
+  /** The focused card's rectangle in its parent, raised: grown 5 % around its centre and moved up 8 px. */
+  function target(el) {
+    var face = el.className.indexOf('cell') >= 0 ? el.firstChild : el;
+    var w = face.offsetWidth, h = face.offsetHeight, x = el.offsetLeft, y = el.offsetTop;
+    if (face !== el) { x += face.offsetLeft; y += face.offsetTop; }
+    var r = parseFloat(getComputedStyle(face).borderTopLeftRadius) || 22;
+    var k = reduced ? 1 : 1 + SCALE, lift = reduced ? 0 : LIFT;
+    return {x: x + w / 2 - w * k / 2, y: y + h / 2 - h * k / 2 - lift, w: w * k, h: h * k, r: r * k};
+  }
+
+  function draw(r) {
+    var s = lens.style;
+    s.left = r.x + 'px'; s.top = r.y + 'px'; s.width = r.w + 'px'; s.height = r.h + 'px';
+    lens.firstChild.style.borderRadius = (r.r + 14) + 'px';
+    lens.lastChild.style.borderRadius = (r.r + 8) + 'px';
+  }
+
+  function follow() {
+    var el = focused();
+    if (!el) {
+      if (lens && lens.className.indexOf(' on') >= 0) { lens.className = 'rb-focus'; fadeUntil = now() + 420; }
+      return;
+    }
+    var parent = el.parentNode;
+    // The shelf's row is indexed by home.js (children[i]): the lens goes in a twin layer under it that scrolls with it.
+    if (parent.id === 'tiles') parent = shelfTwin(parent);
+    var fresh = !lens || lensParent !== parent;
+    lensIn(parent);
+    var to = target(el);
+    var from = !fresh && shown && (lens.className.indexOf(' on') >= 0 || now() < fadeUntil) ? shown : null;
+    lens.className = 'rb-focus on';
+    caf(anim);
+    if (!from || reduced || (from.x === to.x && from.y === to.y && from.w === to.w)) { shown = to; draw(to); return; }
+    var t0 = now();
+    var step = function (t) {
+      var p = Math.min(((t || now()) - t0) / GLIDE, 1);
+      shown = p < 1 ? liquid(from, to, p) : to;
+      draw(shown);
+      if (p < 1) anim = raf(step);
+    };
+    anim = raf(step);
+  }
+
+  /** Lit glass edges on the glass surfaces Free My TV draws (they come and go as the drawer is drawn again). */
+  function edges() {
+    var list = document.querySelectorAll('#platter, .glass, .round');
+    for (var i = 0; i < list.length; i++) {
+      var last = list[i].lastChild;
+      if (!last || last.className !== 'rb-edge') edge(list[i]);
+    }
+  }
+
+  // MARK: - Sounds (Rob OS: assets/sounds, at half volume)
+
+  var audio = null, buffers = {}, plain = {};
+
+  function loadSound(name) {
+    var path = 'robos/' + name + '.wav';
+    if (audio) {
+      try {
+        var x = new XMLHttpRequest();
+        x.open('GET', path, true);
+        x.responseType = 'arraybuffer';
+        x.onload = function () {
+          if (!x.response) return;
+          audio.decodeAudioData(x.response, function (b) {
+            buffers[name] = b;
+            // The boot sound decoded while the animation still runs: play it now, late by a moment.
+            if (name === 'robos-boot' && bootSoundDue && now() - bootSoundDue < 500) { bootSoundDue = 0; play(name); }
+          }, function () {});
+        };
+        x.send();
+        return;
+      } catch (e) {}
+    }
+    try { plain[name] = new Audio(path); plain[name].volume = 0.5; } catch (e) {}
+  }
+
+  function play(name) {
+    
+    try {
+      if (audio && buffers[name]) {
+        if (audio.state === 'suspended' && audio.resume) audio.resume();
+        var s = audio.createBufferSource(), g = audio.createGain();
+        g.gain.value = 0.5;
+        s.buffer = buffers[name];
+        s.connect(g);
+        g.connect(audio.destination);
+        s.start(0);
+      } else if (plain[name]) {
+        plain[name].currentTime = 0;
+        plain[name].play();
+      }
+    } catch (e) {}
+  }
+
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audio = new AC();
+  } catch (e) { audio = null; }
+  var names = ['focus', 'select', 'back', 'bump', 'robos-boot'];
+  for (var n = 0; n < names.length; n++) loadSound(names[n]);
+
+  /** What has the focus now, to tell a move from a bump at the end of a row. */
+  function focusKey() {
+    var list = document.querySelectorAll('.focus'), out = [];
+    for (var i = 0; i < list.length; i++) out.push(list[i]);
+    return out;
+  }
+  function same(a, b) {
+    if (a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
+
+  var BACK = {8: 1, 27: 1, 461: 1, 10009: 1};
+  document.addEventListener('keydown', function (e) {
+    var k = e.keyCode;
+    if (booting) return;
+    if (k >= 37 && k <= 40) {
+      var before = focusKey(), drawer = document.body.className;
+      setTimeout(function () {
+        var moved = !same(before, focusKey()) || drawer !== document.body.className;
+        // A value changed with ← → in a sheet doesn't move the focus either: only the home screen bumps.
+        play(moved || document.querySelector('.sheet.open') ? 'focus' : 'bump');
+      }, 0);
+    } else if (k === 13) {
+      play('select');
+    } else if (BACK[k]) {
+      play('back');
+    }
+  }, true);
+
+  // MARK: - Bing's picture of the day
+
+  var BING = 'https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1&mkt=de-DE';
+
+  function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+
+  function showWall(url) {
+    var wall = $('rb-wall');
+    if (!wall) return;
+    var img = new Image();
+    img.onload = function () {
+      wall.style.backgroundImage = 'url("' + url + '")';
+      wall.className = 'on';
+    };
+    img.onerror = function () { if (url.indexOf('robos/') !== 0) showWall('robos/wallpaper.jpg'); };
+    img.src = url;
+  }
+
+  function bing() {
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem('robos.bing') || 'null'); } catch (e) {}
+    if (saved && saved.url) showWall(saved.url); else showWall('robos/wallpaper.jpg');
+    if (saved && saved.day === today()) return;
+    try {
+      var x = new XMLHttpRequest();
+      x.open('GET', BING, true);
+      x.timeout = 15000;
+      x.onload = function () {
+        try {
+          var img = JSON.parse(x.responseText).images[0];
+          var url = 'https://www.bing.com' + img.urlbase + '_1920x1080.jpg';
+          localStorage.setItem('robos.bing', JSON.stringify({day: today(), url: url}));
+          if (!saved || saved.url !== url) showWall(url);
+        } catch (e) {}
+      };
+      x.send();
+    } catch (e) {}
+  }
+
+  // Once a day: the TV may stay on the home screen for days.
+  setInterval(function () {
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem('robos.bing') || 'null'); } catch (e) {}
+    if (!saved || saved.day !== today()) bing();
+  }, 30 * 60000);
+
+  // MARK: - Boot animation and the page coming in
+
+  var booting = false, bootSoundDue = 0;
+
+  function boot() {
+    var stage = $('stage'), body = document.body;
+    if (reduced) { bing(); return; }
+    booting = true;
+    body.className += ' rb-pre';
+    var b = document.createElement('div');
+    b.id = 'rb-boot';
+    b.innerHTML = '<div class="glow"></div><div class="logo"><img src="robos/mark.svg" alt=""><span>Rob<b>OS</b></span></div>';
+    stage.appendChild(b);
+    setTimeout(function () {
+      b.className = 'go';
+      if (buffers['robos-boot'] || !audio) play('robos-boot'); else bootSoundDue = now();
+    }, 40);
+    bing();
+    setTimeout(function () { b.className = 'go out'; }, 1220);
+    setTimeout(function () {
+      if (b.parentNode) b.parentNode.removeChild(b);
+      booting = false;
+      body.className = body.className.replace(' rb-pre', '') + ' rb-in';
+      setTimeout(function () { body.className = body.className.replace(' rb-in', ''); }, 1000);
+    }, 1600);
+  }
+
+  // MARK: - Start
+
+  function start() {
+    var sky = $('sky');
+    if (sky && !$('rb-wall')) {
+      var wall = document.createElement('div');
+      wall.id = 'rb-wall';
+      sky.insertBefore(wall, sky.querySelector('canvas'));
+    }
+    edges();
+    boot();
+    follow();
+  }
+
+  window.RobOS = {
+    /** home.js calls this after every focus change. */
+    focus: function () { edges(); follow(); },
+    play: play
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

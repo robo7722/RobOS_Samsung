@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="https://freemytv.io/tizen" version="2.0.0" viewmodes="maximized">
-    <tizen:application id="FreeMyTVio.FreeMyTV" package="FreeMyTVio" required_version="2.3"/>
-    <name>Free My TV</name>
-    <author href="https://freemytv.io">Free My TV</author>
-    <description>A fast, ad-free home screen.</description>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="https://robo7722.github.io/robos-samsung" version="1.0.0" viewmodes="maximized">
+    <tizen:application id="RobOSSmTV1.RobOS" package="RobOSSmTV1" required_version="2.3"/>
+    <name>Rob OS</name>
+    <author href="https://github.com/robo7722/RobOS_Samsung">Robert Nemec (based on Free My TV)</author>
+    <description>Rob OS: Liquid-Glass-Startseite (Fork von Free My TV).</description>
     <content src="index.html"/>
     <icon src="icon.png"/>
     <feature name="http://tizen.org/feature/screen.size.all"/>

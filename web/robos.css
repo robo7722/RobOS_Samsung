@@ -1,0 +1,114 @@
+/*
+ * Rob OS on Samsung: the Liquid Glass look of Rob OS (robo7722/lg-luma) over Free My TV's home screen.
+ * Dark glass with a lit edge, the Bing picture of the day behind it, and the focus as a glass lens with a clear ring
+ * that flows between cards (robos.js). No Retro TV design.
+ * Same limits as home.css: no CSS variables, grid or backdrop-filter; only transform and opacity animate.
+ */
+
+/* MARK: - Background: Bing's picture of the day (or the bundled one), darker toward the bottom */
+
+#rb-wall {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  background-color: #0B0B0D; background-size: cover; background-position: center;
+  opacity: 0; -webkit-transition: opacity 1.2s; transition: opacity 1.2s;
+}
+#rb-wall.on { opacity: 1; }
+.night #sky .veil {
+  background: -webkit-linear-gradient(top, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.26) 45%, rgba(0, 0, 0, 0.66));
+  background: linear-gradient(rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.26) 45%, rgba(0, 0, 0, 0.66));
+}
+/* A pick's photo (with a TMDB key) still takes over, as in Free My TV, darker for its text */
+.night #sky canvas.on ~ .veil { background: rgba(11, 11, 13, 0.7); }
+.night #sky .night { opacity: 0; }
+
+/* Text over a photo needs a soft shadow */
+.night #clock, .night #title, .night #quotes, .night .row-title, .night #smallclock { text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45); }
+
+/* MARK: - Dark glass with a lit edge (light from the top left) */
+
+.night #platter, .night .glass, .night .round {
+  background: -webkit-linear-gradient(top, rgba(40, 42, 50, 0.62), rgba(22, 24, 30, 0.62));
+  background: linear-gradient(rgba(40, 42, 50, 0.62), rgba(22, 24, 30, 0.62));
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.3), inset 0 1.5px 0 rgba(255, 255, 255, 0.24), inset 1px 0 0 rgba(255, 255, 255, 0.1), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+}
+.night #platter { border-radius: 44px; }
+.rb-edge {
+  position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit; pointer-events: none;
+  padding: 1.5px;
+  background: -webkit-linear-gradient(-50deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.18) 20%, rgba(255, 255, 255, 0.04) 45%, rgba(255, 255, 255, 0.04) 62%, rgba(255, 255, 255, 0.18) 84%, rgba(255, 255, 255, 0.42));
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.18) 20%, rgba(255, 255, 255, 0.04) 45%, rgba(255, 255, 255, 0.04) 62%, rgba(255, 255, 255, 0.18) 84%, rgba(255, 255, 255, 0.42));
+  -webkit-mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000);
+  -webkit-mask-composite: xor;
+}
+
+/* MARK: - Focus: the card rises 8 px and grows 5 %, its shadow deepens; lens and ring are robos.js's */
+
+.tile, .key, .cell .face {
+  -webkit-transition: -webkit-transform 0.3s cubic-bezier(0.34, 1.32, 0.64, 1), box-shadow 0.3s, opacity 0.3s, background-color 0.15s;
+  transition: transform 0.3s cubic-bezier(0.34, 1.32, 0.64, 1), box-shadow 0.3s, opacity 0.3s, background-color 0.15s;
+}
+.tile { border-radius: 24px; }
+.tile.focus, .night .tile.focus { -webkit-transform: translateY(-8px) scale(1.05); transform: translateY(-8px) scale(1.05); box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5); }
+.night .key.focus, .key.focus {
+  -webkit-transform: translateY(-8px) scale(1.05); transform: translateY(-8px) scale(1.05);
+  background: rgba(255, 255, 255, 0.16); color: #FFF; box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+}
+.cell.focus .face { -webkit-transform: translateY(-8px) scale(1.05); transform: translateY(-8px) scale(1.05); box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55); }
+/* Buttons and tabs: a bright, almost white face with dark text, as Rob OS's buttons */
+.night .round.focus { background: #F5F5F7; color: #1D1D1F; }
+
+#rb-tiles {
+  position: absolute; left: 0; top: 0;
+  -webkit-transition: -webkit-transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.rb-pre #rb-tiles { opacity: 0; }
+.rb-in #rb-tiles { -webkit-transition: opacity 0.5s 0.18s; transition: opacity 0.5s 0.18s; }
+
+/* The lens: a larger pane of glass under the card, with a soft shadow; the ring: a clear rim around it */
+.rb-focus { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 1; pointer-events: none; opacity: 0; -webkit-transition: opacity 0.42s; transition: opacity 0.42s; }
+.rb-focus.on { opacity: 1; -webkit-transition: opacity 0.16s; transition: opacity 0.16s; }
+.rb-lens {
+  position: absolute; left: -14px; top: -14px; right: -14px; bottom: -14px;
+  background: rgba(140, 140, 150, 0.26);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.rb-ring { position: absolute; left: -8px; top: -8px; right: -8px; bottom: -8px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2), 0 0 16px rgba(255, 255, 255, 0.18); }
+.rb-ring .rb-edge {
+  padding: 3.5px;
+  background: -webkit-linear-gradient(-60deg, rgba(255, 255, 255, 0.98), rgba(235, 242, 255, 0.7) 22%, rgba(255, 255, 255, 0.28) 48%, rgba(255, 255, 255, 0.45) 72%, rgba(255, 255, 255, 0.9));
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.98), rgba(235, 242, 255, 0.7) 22%, rgba(255, 255, 255, 0.28) 48%, rgba(255, 255, 255, 0.45) 72%, rgba(255, 255, 255, 0.9));
+}
+.lite .rb-focus, .flat .rb-lens { box-shadow: none; }
+
+/* MARK: - Start: the Rob OS boot animation, then the page comes in from top to bottom */
+
+#rb-boot {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 9; background: #000;
+  -webkit-transition: opacity 0.38s; transition: opacity 0.38s;
+}
+#rb-boot.out { opacity: 0; }
+#rb-boot .glow {
+  position: absolute; left: 180px; top: 60px; width: 1200px; height: 960px; border-radius: 50%;
+  background: -webkit-radial-gradient(center, ellipse, rgba(60, 92, 255, 0.3), rgba(60, 92, 255, 0) 70%);
+  background: radial-gradient(ellipse at center, rgba(60, 92, 255, 0.3), rgba(60, 92, 255, 0) 70%);
+  opacity: 0; -webkit-transform: scale(0.85); transform: scale(0.85);
+  -webkit-transition: opacity 1.2s, -webkit-transform 1.2s cubic-bezier(0.4, 0, 0.6, 1); transition: opacity 1.2s, transform 1.2s cubic-bezier(0.4, 0, 0.6, 1);
+}
+#rb-boot .logo {
+  position: absolute; left: 0; right: 0; top: 440px; height: 200px; text-align: center; white-space: nowrap;
+  opacity: 0; -webkit-transform: scale(0.92); transform: scale(0.92);
+  -webkit-transition: opacity 0.35s 0.15s, -webkit-transform 0.6s 0.15s cubic-bezier(0.4, 0, 0.6, 1); transition: opacity 0.35s 0.15s, transform 0.6s 0.15s cubic-bezier(0.4, 0, 0.6, 1);
+}
+#rb-boot .logo img { width: 170px; height: 170px; vertical-align: middle; margin-right: 40px; }
+#rb-boot .logo span { display: inline-block; vertical-align: middle; font-size: 120px; font-weight: 500; letter-spacing: -0.02em; color: #F5F5F5; }
+#rb-boot .logo b { font-weight: 500; color: #F2CF2E; }
+#rb-boot.go .glow, #rb-boot.go .logo { opacity: 1; -webkit-transform: none; transform: none; }
+
+.rb-pre #top, .rb-pre #platter, .rb-pre #tiles { opacity: 0; -webkit-transform: translateY(22px); transform: translateY(22px); }
+.rb-in #top, .rb-in #platter {
+  -webkit-transition: opacity 0.56s, -webkit-transform 0.56s cubic-bezier(0.34, 1.22, 0.64, 1); transition: opacity 0.56s, transform 0.56s cubic-bezier(0.34, 1.22, 0.64, 1);
+}
+.rb-in #platter { -webkit-transition-delay: 0.12s; transition-delay: 0.12s; }
+/* #tiles scrolls with its own transform, so it only fades in */
+.rb-pre #tiles { -webkit-transform: none; transform: none; }
+.rb-in #tiles { -webkit-transition: opacity 0.5s 0.18s; transition: opacity 0.5s 0.18s; }

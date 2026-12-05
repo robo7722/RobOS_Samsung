@@ -461,6 +461,7 @@
     focusRows($('keypick'), st.key, st.zone === Z.KEY);
     setClass(body, 'drawer-open', st.zone === Z.DRAWER);
     followSoon();
+    if (window.RobOS) RobOS.focus();   // Rob OS: the lens and ring follow the focus (robos.js)
   }
 
   function focusRows(sheet, index, on) {
